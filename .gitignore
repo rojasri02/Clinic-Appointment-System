@@ -1,0 +1,13 @@
+# Private configuration
+config.php
+
+# Environment files
+.env
+.env.*
+
+# Temporary files
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
