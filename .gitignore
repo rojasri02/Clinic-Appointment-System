@@ -11,3 +11,5 @@ config.php
 # Operating system files
 .DS_Store
 Thumbs.db
+db.php
+test_db.php

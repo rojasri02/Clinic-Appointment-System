@@ -1,37 +1,72 @@
+
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db.php';
+
 require_admin_login();
 
-// Handle POST actions: Confirm, Complete, or Delete an appointment in $_SESSION
+// Handle Confirm, Complete and Delete actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
     if (!verify_csrf()) {
         set_flash('danger', 'Your session expired. Please refresh the page and try again.');
     } else {
+
         $action = $_POST['action'] ?? '';
-        $aptId = trim($_POST['appointment_id'] ?? '');
-        $found = false;
+        $aptId = filter_input(INPUT_POST, 'appointment_id', FILTER_VALIDATE_INT);
 
-        if ($aptId !== '' && isset($_SESSION['appointments'])) {
-            foreach ($_SESSION['appointments'] as $index => $apt) {
-                if ($apt['id'] === $aptId) {
-                    $found = true;
-                    if ($action === 'confirm') {
-                        $_SESSION['appointments'][$index]['status'] = 'Confirmed';
-                        set_flash('success', 'Appointment ' . $aptId . ' marked as Confirmed.');
-                    } elseif ($action === 'complete') {
-                        $_SESSION['appointments'][$index]['status'] = 'Completed';
-                        set_flash('success', 'Appointment ' . $aptId . ' marked as Completed.');
-                    } elseif ($action === 'delete') {
-                        array_splice($_SESSION['appointments'], $index, 1);
-                        set_flash('info', 'Appointment ' . $aptId . ' removed from session records.');
-                    }
-                    break;
+        if (!$aptId || $aptId <= 0) {
+            set_flash('danger', 'Invalid appointment ID.');
+        } else {
+
+            if ($action === 'confirm') {
+
+                $stmt = $conn->prepare(
+                    "UPDATE appointments SET status = 'Confirmed' WHERE id = ? AND status = 'Pending'"
+                );
+                $stmt->bind_param("i", $aptId);
+                $stmt->execute();
+
+                if ($stmt->affected_rows > 0) {
+                    set_flash('success', "Appointment #$aptId marked as Confirmed.");
+                } else {
+                    set_flash('danger', 'Appointment not found or already updated.');
                 }
-            }
-        }
+                $stmt->close();
 
-        if (!$found) {
-            set_flash('danger', 'Appointment record could not be found.');
+            } elseif ($action === 'complete') {
+
+                $stmt = $conn->prepare(
+                    "UPDATE appointments SET status = 'Completed' WHERE id = ?"
+                );
+                $stmt->bind_param("i", $aptId);
+                $stmt->execute();
+
+                if ($stmt->affected_rows > 0) {
+                    set_flash('success', "Appointment #$aptId marked as Completed.");
+                } else {
+                    set_flash('danger', 'Appointment not found or already completed.');
+                }
+                $stmt->close();
+
+            } elseif ($action === 'delete') {
+
+                $stmt = $conn->prepare(
+                    "DELETE FROM appointments WHERE id = ?"
+                );
+                $stmt->bind_param("i", $aptId);
+                $stmt->execute();
+
+                if ($stmt->affected_rows > 0) {
+                    set_flash('success', "Appointment #$aptId deleted successfully.");
+                } else {
+                    set_flash('danger', 'Appointment record could not be found.');
+                }
+                $stmt->close();
+
+            } else {
+                set_flash('danger', 'Invalid action.');
+            }
         }
     }
 
@@ -39,7 +74,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$appointments = $_SESSION['appointments'] ?? [];
+// Fetch appointments from MySQL database
+$appointments = [];
+
+$result = $conn->query(
+    "SELECT id, patient_name, email, phone, gender, doctor,
+            appointment_date, appointment_time, reason, status, created_at
+     FROM appointments
+     ORDER BY id DESC"
+);
+
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+
+        // Convert database fields to the keys used by the page design
+        $appointments[] = [
+            'id' => $row['id'],
+            'patient' => $row['patient_name'],
+            'email' => $row['email'],
+            'phone' => $row['phone'],
+            'gender' => $row['gender'],
+            'doctor_name' => $row['doctor'],
+            'date' => $row['appointment_date'],
+            'time' => $row['appointment_time'],
+            'reason' => $row['reason'],
+            'status' => $row['status'] ?: 'Pending'
+        ];
+    }
+}
+
 $flash = get_flash();
 $totalCount = count($appointments);
 
@@ -106,6 +169,7 @@ $pageModals = '
 include __DIR__ . '/header.php';
 include __DIR__ . '/navbar.php';
 ?>
+
           <div class="page-header">
             <div>
               <h1 class="page-title">Appointments</h1>
@@ -128,9 +192,10 @@ include __DIR__ . '/navbar.php';
           <?php endif; ?>
 
           <section class="surface-card">
-            <!-- Toolbar: Search + Status Filters -->
+
             <div class="surface-card-header">
               <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3 w-100 justify-content-between">
+
                 <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2">
                   <div class="search-field">
                     <i class="bi bi-search" aria-hidden="true"></i>
@@ -142,6 +207,7 @@ include __DIR__ . '/navbar.php';
                       aria-label="Search appointments"
                     />
                   </div>
+
                   <select
                     id="appointmentStatusSelect"
                     class="form-select d-md-none"
@@ -156,27 +222,21 @@ include __DIR__ . '/navbar.php';
 
                 <div class="d-flex flex-wrap align-items-center gap-3">
                   <div class="filter-tabs d-none d-md-inline-flex" role="group" aria-label="Status filter">
-                    <button type="button" class="filter-tab-btn active" data-status-filter="all">
-                      All
-                    </button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="confirmed">
-                      Confirmed
-                    </button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="pending">
-                      Pending
-                    </button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="completed">
-                      Completed
-                    </button>
+                    <button type="button" class="filter-tab-btn active" data-status-filter="all">All</button>
+                    <button type="button" class="filter-tab-btn" data-status-filter="confirmed">Confirmed</button>
+                    <button type="button" class="filter-tab-btn" data-status-filter="pending">Pending</button>
+                    <button type="button" class="filter-tab-btn" data-status-filter="completed">Completed</button>
                   </div>
+
                   <span id="appointmentResultCount" class="small text-secondary text-nowrap">
-                    <?php echo e($totalCount); ?> <?php echo $totalCount === 1 ? 'appointment' : 'appointments'; ?> shown
+                    <?php echo e($totalCount); ?>
+                    <?php echo $totalCount === 1 ? 'appointment' : 'appointments'; ?> shown
                   </span>
                 </div>
+
               </div>
             </div>
 
-            <!-- Responsive Table -->
             <div class="table-responsive">
               <table class="table clinic-table align-middle">
                 <thead>
@@ -191,35 +251,58 @@ include __DIR__ . '/navbar.php';
                     <th class="text-end">Actions</th>
                   </tr>
                 </thead>
+
                 <tbody id="appointmentsTableBody">
+
 <?php foreach ($appointments as $apt): ?>
 <?php
-  $statusKey = strtolower($apt['status'] ?? 'pending');
-  $badge = status_badge_meta($statusKey);
+    $statusKey = strtolower($apt['status'] ?? 'pending');
+    $badge = status_badge_meta($statusKey);
 ?>
+
                   <tr
                     data-id="<?php echo e($apt['id']); ?>"
                     data-patient="<?php echo e($apt['patient']); ?>"
-                    data-doctor="<?php echo e($apt['doctor_name'] . ' (' . $apt['specialization'] . ')'); ?>"
+                    data-doctor="<?php echo e($apt['doctor_name']); ?>"
                     data-date="<?php echo e($apt['date']); ?>"
                     data-time="<?php echo e($apt['time']); ?>"
                     data-reason="<?php echo e($apt['reason']); ?>"
                     data-status="<?php echo e($statusKey); ?>"
                     data-status-label="<?php echo e($badge['label']); ?>"
                   >
-                    <td class="font-mono-num text-secondary text-nowrap"><?php echo e($apt['id']); ?></td>
-                    <td><span class="table-cell-primary"><?php echo e($apt['patient']); ?></span></td>
-                    <td><?php echo e($apt['doctor_name']); ?></td>
-                    <td class="font-mono-num text-nowrap"><?php echo e($apt['date']); ?></td>
-                    <td class="font-mono-num text-nowrap"><?php echo e($apt['time']); ?></td>
-                    <td><?php echo e($apt['reason']); ?></td>
+
+                    <td class="font-mono-num text-secondary text-nowrap">
+                      <?php echo e($apt['id']); ?>
+                    </td>
+
                     <td>
-                      <span class="status-badge <?php echo e($badge['class']); ?>">
-                        <i class="bi <?php echo e($badge['icon']); ?>"></i> <?php echo e($badge['label']); ?>
+                      <span class="table-cell-primary">
+                        <?php echo e($apt['patient']); ?>
                       </span>
                     </td>
+
+                    <td><?php echo e($apt['doctor_name']); ?></td>
+
+                    <td class="font-mono-num text-nowrap">
+                      <?php echo e($apt['date']); ?>
+                    </td>
+
+                    <td class="font-mono-num text-nowrap">
+                      <?php echo e($apt['time']); ?>
+                    </td>
+
+                    <td><?php echo e($apt['reason']); ?></td>
+
+                    <td>
+                      <span class="status-badge <?php echo e($badge['class']); ?>">
+                        <i class="bi <?php echo e($badge['icon']); ?>"></i>
+                        <?php echo e($badge['label']); ?>
+                      </span>
+                    </td>
+
                     <td class="text-end text-nowrap">
                       <div class="d-inline-flex gap-1 align-items-center">
+
                         <button
                           type="button"
                           class="btn-icon-action"
@@ -231,11 +314,12 @@ include __DIR__ . '/navbar.php';
                         >
                           <i class="bi bi-eye"></i>
                         </button>
+
 <?php if ($statusKey === 'pending'): ?>
                         <form method="POST" action="appointments.php" class="d-inline">
                           <?php echo csrf_field(); ?>
-                          <input type="hidden" name="action" value="confirm" />
-                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>" />
+                          <input type="hidden" name="action" value="confirm">
+                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>">
                           <button
                             type="submit"
                             class="btn-icon-action"
@@ -246,11 +330,12 @@ include __DIR__ . '/navbar.php';
                           </button>
                         </form>
 <?php endif; ?>
+
 <?php if ($statusKey !== 'completed'): ?>
                         <form method="POST" action="appointments.php" class="d-inline">
                           <?php echo csrf_field(); ?>
-                          <input type="hidden" name="action" value="complete" />
-                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>" />
+                          <input type="hidden" name="action" value="complete">
+                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>">
                           <button
                             type="submit"
                             class="btn-icon-action"
@@ -261,10 +346,16 @@ include __DIR__ . '/navbar.php';
                           </button>
                         </form>
 <?php endif; ?>
-                        <form method="POST" action="appointments.php" class="d-inline" data-confirm="Remove appointment <?php echo e($apt['id']); ?>?">
+
+                        <form
+                          method="POST"
+                          action="appointments.php"
+                          class="d-inline"
+                          data-confirm="Remove appointment <?php echo e($apt['id']); ?>?"
+                        >
                           <?php echo csrf_field(); ?>
-                          <input type="hidden" name="action" value="delete" />
-                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>" />
+                          <input type="hidden" name="action" value="delete">
+                          <input type="hidden" name="appointment_id" value="<?php echo e($apt['id']); ?>">
                           <button
                             type="submit"
                             class="btn-icon-action btn-delete"
@@ -274,18 +365,28 @@ include __DIR__ . '/navbar.php';
                             <i class="bi bi-trash"></i>
                           </button>
                         </form>
+
                       </div>
                     </td>
                   </tr>
+
 <?php endforeach; ?>
+
                 </tbody>
               </table>
             </div>
 
-            <div id="appointmentsEmptyState" class="empty-state<?php echo empty($appointments) ? '' : ' d-none'; ?>">
+            <div
+              id="appointmentsEmptyState"
+              class="empty-state<?php echo empty($appointments) ? '' : ' d-none'; ?>"
+            >
               <i class="bi bi-calendar-x" aria-hidden="true"></i>
               <p class="fw-semibold text-dark mb-1">No matching appointments</p>
-              <p class="small mb-0">Try clearing your search term, changing the status filter, or booking a new slot.</p>
+              <p class="small mb-0">
+                Try clearing your search term, changing the status filter, or booking a new slot.
+              </p>
             </div>
+
           </section>
+
 <?php include __DIR__ . '/footer.php'; ?>
