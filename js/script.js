@@ -1,3 +1,4 @@
+
 /**
  * ROJA – Clinic Appointment System (PHP Edition)
  * Frontend UI Enhancements Only — All forms submit via real PHP POST.
@@ -74,7 +75,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Login Page Helper (Forgot password hint only — real submit goes to PHP)
+     3. Login Page Helper
      ------------------------------------------------------------------------ */
   function initLoginHelpers() {
     const forgotLink = document.getElementById('forgotPasswordLink');
@@ -93,7 +94,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. Booking Form Helper (Auto-fill specialization — real submit goes to PHP)
+     4. Booking Form Helper
      ------------------------------------------------------------------------ */
   function initBookingHelpers() {
     const form = document.getElementById('bookingForm');
@@ -128,13 +129,16 @@
           }
           el.classList.remove('is-invalid');
         });
+
         form.querySelectorAll('select').forEach(function (sel) {
           sel.selectedIndex = 0;
           sel.classList.remove('is-invalid');
         });
+
         form.querySelectorAll('.invalid-feedback').forEach(function (fb) {
           fb.remove();
         });
+
         const alertBox = document.getElementById('bookingAlert');
         if (alertBox) alertBox.classList.add('d-none');
       });
@@ -142,7 +146,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Appointments Page (Live Search, Filter Tabs, View Modal)
+     5. Appointments Page
      ------------------------------------------------------------------------ */
   function initAppointmentsTable() {
     const tableBody = document.getElementById('appointmentsTableBody');
@@ -200,9 +204,11 @@
     filterTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
         activeStatus = (tab.getAttribute('data-status-filter') || 'all').toLowerCase();
+
         filterTabs.forEach(function (t) {
           t.classList.remove('active');
         });
+
         tab.classList.add('active');
         if (statusSelect) statusSelect.value = activeStatus;
         filterRows();
@@ -212,11 +218,18 @@
     tableBody.addEventListener('click', function (event) {
       const viewBtn = event.target.closest('[data-action="view-appointment"]');
       if (!viewBtn) return;
+
       const row = viewBtn.closest('tr');
       if (!row) return;
 
       setText('modalAptId', row.getAttribute('data-id'));
       setText('modalAptPatient', row.getAttribute('data-patient'));
+
+      // Additional patient details
+      setText('modalAptEmail', row.getAttribute('data-email'));
+      setText('modalAptPhone', row.getAttribute('data-phone'));
+      setText('modalAptGender', row.getAttribute('data-gender'));
+
       setText('modalAptDoctor', row.getAttribute('data-doctor'));
       setText('modalAptDate', row.getAttribute('data-date'));
       setText('modalAptTime', row.getAttribute('data-time'));
@@ -228,7 +241,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. Patients Page (Search, View & Edit Modal Prefill — real submit goes to PHP)
+     6. Patients Page
      ------------------------------------------------------------------------ */
   function initPatientsPage() {
     const tableBody = document.getElementById('patientsTableBody');
@@ -255,6 +268,7 @@
         countLabel.textContent =
           visibleCount + ' ' + (visibleCount === 1 ? 'patient' : 'patients') + ' shown';
       }
+
       if (emptyState) {
         emptyState.classList.toggle('d-none', visibleCount > 0);
       }
@@ -271,6 +285,7 @@
         document.getElementById('pfGender').value = 'Female';
         document.getElementById('pfDob').value = '';
         document.getElementById('pfAddress').value = '';
+
         setText('patientFormModalLabel', 'Add New Patient');
         setText('patientFormSubmitBtn', 'Add Patient');
       });
@@ -283,6 +298,7 @@
       if (viewBtn) {
         const row = viewBtn.closest('tr');
         if (!row) return;
+
         setText('viewPatientId', row.getAttribute('data-id'));
         setText('viewPatientName', row.getAttribute('data-name'));
         setText('viewPatientEmail', row.getAttribute('data-email'));
@@ -295,6 +311,7 @@
       if (editBtn) {
         const row = editBtn.closest('tr');
         if (!row) return;
+
         document.getElementById('pfId').value = row.getAttribute('data-id') || '';
         document.getElementById('pfName').value = row.getAttribute('data-name') || '';
         document.getElementById('pfEmail').value = row.getAttribute('data-email') || '';
@@ -302,6 +319,7 @@
         document.getElementById('pfGender').value = row.getAttribute('data-gender') || 'Female';
         document.getElementById('pfDob').value = row.getAttribute('data-dob') || '';
         document.getElementById('pfAddress').value = row.getAttribute('data-address') || '';
+
         setText('patientFormModalLabel', 'Edit Patient (' + row.getAttribute('data-id') + ')');
         setText('patientFormSubmitBtn', 'Save Changes');
       }
@@ -311,7 +329,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. Doctors Page (Search, View & Edit Modal Prefill — real submit goes to PHP)
+     7. Doctors Page
      ------------------------------------------------------------------------ */
   function initDoctorsPage() {
     const grid = document.getElementById('doctorsGrid');
@@ -338,6 +356,7 @@
         countLabel.textContent =
           visibleCount + ' ' + (visibleCount === 1 ? 'doctor' : 'doctors') + ' listed';
       }
+
       if (emptyState) {
         emptyState.classList.toggle('d-none', visibleCount > 0);
       }
@@ -353,6 +372,7 @@
         document.getElementById('dfEmail').value = '';
         document.getElementById('dfPhone').value = '';
         document.getElementById('dfAvail').value = '';
+
         setText('doctorFormModalLabel', 'Add New Doctor');
         setText('doctorFormSubmitBtn', 'Add Doctor');
       });
@@ -365,6 +385,7 @@
       if (viewBtn) {
         const card = viewBtn.closest('[data-doctor-card]');
         if (!card) return;
+
         setText('viewDoctorId', card.getAttribute('data-id'));
         setText('viewDoctorName', card.getAttribute('data-name'));
         setText('viewDoctorSpec', card.getAttribute('data-spec'));
@@ -376,12 +397,14 @@
       if (editBtn) {
         const card = editBtn.closest('[data-doctor-card]');
         if (!card) return;
+
         document.getElementById('dfId').value = card.getAttribute('data-id') || '';
         document.getElementById('dfName').value = card.getAttribute('data-name') || '';
         document.getElementById('dfSpec').value = card.getAttribute('data-spec') || '';
         document.getElementById('dfEmail').value = card.getAttribute('data-email') || '';
         document.getElementById('dfPhone').value = card.getAttribute('data-phone') || '';
         document.getElementById('dfAvail').value = card.getAttribute('data-avail') || '';
+
         setText('doctorFormModalLabel', 'Edit Doctor (' + card.getAttribute('data-id') + ')');
         setText('doctorFormSubmitBtn', 'Save Changes');
       }
@@ -391,7 +414,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     8. Admin Profile Page (Toggle edit mode — real submit goes to PHP)
+     8. Admin Profile Page
      ------------------------------------------------------------------------ */
   function initProfileHelpers() {
     const profileForm = document.getElementById('profileEditForm');
@@ -400,12 +423,14 @@
     const editActions = document.getElementById('profileEditActions');
 
     if (!editToggleBtn || !profileForm) return;
+
     const editableInputs = profileForm.querySelectorAll('[data-editable]');
 
     editToggleBtn.addEventListener('click', function () {
       editableInputs.forEach(function (input) {
         input.removeAttribute('readonly');
       });
+
       if (editActions) editActions.classList.remove('d-none');
       editToggleBtn.classList.add('d-none');
       if (editableInputs[0]) editableInputs[0].focus();
@@ -423,9 +448,29 @@
      ------------------------------------------------------------------------ */
   function initAutoOpenModals() {
     if (!window.bootstrap) return;
+
     document.querySelectorAll('[data-auto-open="true"]').forEach(function (modalEl) {
       const modal = new window.bootstrap.Modal(modalEl);
       modal.show();
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     10. Delete Confirmation
+     ------------------------------------------------------------------------ */
+  function initDeleteConfirmation() {
+    document.addEventListener('submit', function (event) {
+      const form = event.target.closest('form[data-confirm]');
+
+      if (!form) return;
+
+      const message =
+        form.getAttribute('data-confirm') ||
+        'Are you sure you want to delete this record?';
+
+      if (!window.confirm(message)) {
+        event.preventDefault();
+      }
     });
   }
 
@@ -437,6 +482,9 @@
     if (el) el.textContent = value || '';
   }
 
+  /* ------------------------------------------------------------------------
+     Initialize All Features
+     ------------------------------------------------------------------------ */
   document.addEventListener('DOMContentLoaded', function () {
     initSidebar();
     initPasswordToggles();
@@ -447,5 +495,7 @@
     initDoctorsPage();
     initProfileHelpers();
     initAutoOpenModals();
+    initDeleteConfirmation();
   });
+
 })();

@@ -4,7 +4,55 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_admin_login();
 
-$doctors = $_SESSION['doctors'] ?? [];
+/*
+|--------------------------------------------------------------------------
+| Fetch Doctors from MySQL
+|--------------------------------------------------------------------------
+*/
+
+$doctors = [];
+
+$doctorResult = $conn->query(
+    "SELECT id, name, specialization
+     FROM doctors
+     ORDER BY name ASC"
+);
+
+if ($doctorResult) {
+    while ($doctorRow = $doctorResult->fetch_assoc()) {
+        $doctors[] = $doctorRow;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Find Doctor by ID from MySQL
+|--------------------------------------------------------------------------
+*/
+
+$findDoctorById = static function (string $doctorId) use ($conn): ?array {
+
+    $stmt = $conn->prepare(
+        "SELECT id, name, specialization
+         FROM doctors
+         WHERE id = ?
+         LIMIT 1"
+    );
+
+    if (!$stmt) {
+        return null;
+    }
+
+    $stmt->bind_param("s", $doctorId);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+    $doctor = $result->fetch_assoc();
+
+    $stmt->close();
+
+    return $doctor ?: null;
+};
 
 $allowedGenders = ['Female', 'Male', 'Other', 'Prefer not to say'];
 
@@ -20,8 +68,9 @@ $successSummary = null;
 $today = date('Y-m-d');
 
 $selectedDoctorParam = trim($_GET['doctor'] ?? '');
+
 $initialDoctor = $selectedDoctorParam !== ''
-    ? find_doctor_by_id($selectedDoctorParam)
+    ? $findDoctorById($selectedDoctorParam)
     : null;
 
 $form = [
@@ -36,9 +85,16 @@ $form = [
     'reason' => '',
 ];
 
+/*
+|--------------------------------------------------------------------------
+| Handle Booking Form Submission
+|--------------------------------------------------------------------------
+*/
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!verify_csrf()) {
+
         $errors[] = 'Your session expired. Please refresh the page and submit again.';
 
     } else {
@@ -52,108 +108,177 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['appointment_time'] = trim($_POST['appointment_time'] ?? '');
         $form['reason'] = trim($_POST['reason'] ?? '');
 
-        $selectedDoctor = find_doctor_by_id($form['doctor_id']);
+        // Find selected doctor
+        $selectedDoctor = $form['doctor_id'] !== ''
+            ? $findDoctorById($form['doctor_id'])
+            : null;
 
         $form['specialization'] = $selectedDoctor['specialization'] ?? '';
 
-        // Patient name validation
+        /*
+        |--------------------------------------------------------------------------
+        | Patient Name Validation
+        |--------------------------------------------------------------------------
+        */
+
         if ($form['patient_name'] === '') {
+
             $fieldErrors['patient_name'] = 'Patient name is required.';
             $errors[] = $fieldErrors['patient_name'];
 
         } elseif (strlen($form['patient_name']) < 2) {
+
             $fieldErrors['patient_name'] = 'Patient name must be at least 2 characters.';
             $errors[] = $fieldErrors['patient_name'];
         }
 
-        // Email validation
+        /*
+        |--------------------------------------------------------------------------
+        | Email Validation
+        |--------------------------------------------------------------------------
+        */
+
         if ($form['email'] === '') {
+
             $fieldErrors['email'] = 'Email address is required.';
             $errors[] = $fieldErrors['email'];
 
         } elseif (!filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
+
             $fieldErrors['email'] = 'Please enter a valid email address.';
             $errors[] = $fieldErrors['email'];
 
         } else {
 
-            // Check duplicate email in MySQL
+            // Check duplicate email in appointments
             $checkEmail = $conn->prepare(
                 "SELECT id FROM appointments WHERE email = ? LIMIT 1"
             );
 
-            $checkEmail->bind_param("s", $form['email']);
-            $checkEmail->execute();
+            if (!$checkEmail) {
 
-            $emailResult = $checkEmail->get_result();
+                $errors[] = 'Unable to validate email address. Please try again.';
 
-            if ($emailResult->num_rows > 0) {
-                $fieldErrors['email'] = 'This email address already has an appointment.';
-                $errors[] = $fieldErrors['email'];
+            } else {
+
+                $checkEmail->bind_param("s", $form['email']);
+                $checkEmail->execute();
+
+                $emailResult = $checkEmail->get_result();
+
+                if ($emailResult->num_rows > 0) {
+                    $fieldErrors['email'] = 'This email address already has an appointment.';
+                    $errors[] = $fieldErrors['email'];
+                }
+
+                $checkEmail->close();
             }
-
-            $checkEmail->close();
         }
 
-        // Phone validation
+        /*
+        |--------------------------------------------------------------------------
+        | Phone Validation
+        |--------------------------------------------------------------------------
+        */
+
         if ($form['phone'] === '') {
+
             $fieldErrors['phone'] = 'Phone number is required.';
             $errors[] = $fieldErrors['phone'];
 
         } elseif (!is_valid_phone($form['phone'])) {
-            $fieldErrors['phone'] = 'Please enter a valid phone number (10 to 15 digits).';
+
+            $fieldErrors['phone'] = 'Please enter a valid phone number.';
             $errors[] = $fieldErrors['phone'];
         }
 
-        // Gender validation
+        /*
+        |--------------------------------------------------------------------------
+        | Gender Validation
+        |--------------------------------------------------------------------------
+        */
+
         if (
             $form['gender'] === '' ||
             !in_array($form['gender'], $allowedGenders, true)
         ) {
+
             $fieldErrors['gender'] = 'Please select a valid gender option.';
             $errors[] = $fieldErrors['gender'];
         }
 
-        // Doctor validation
+        /*
+        |--------------------------------------------------------------------------
+        | Doctor Validation
+        |--------------------------------------------------------------------------
+        */
+
         if (!$selectedDoctor) {
+
             $fieldErrors['doctor_id'] = 'Please select an available doctor.';
             $errors[] = $fieldErrors['doctor_id'];
         }
 
-        // Appointment date validation
+        /*
+        |--------------------------------------------------------------------------
+        | Appointment Date Validation
+        |--------------------------------------------------------------------------
+        */
+
         if ($form['appointment_date'] === '') {
+
             $fieldErrors['appointment_date'] = 'Appointment date is required.';
             $errors[] = $fieldErrors['appointment_date'];
 
         } elseif (!is_valid_date($form['appointment_date'])) {
+
             $fieldErrors['appointment_date'] = 'Please enter a valid appointment date (YYYY-MM-DD).';
             $errors[] = $fieldErrors['appointment_date'];
 
         } elseif ($form['appointment_date'] < $today) {
+
             $fieldErrors['appointment_date'] = 'Appointment date cannot be in the past.';
             $errors[] = $fieldErrors['appointment_date'];
         }
 
-        // Appointment time validation
+        /*
+        |--------------------------------------------------------------------------
+        | Appointment Time Validation
+        |--------------------------------------------------------------------------
+        */
+
         if (
             $form['appointment_time'] === '' ||
             !in_array($form['appointment_time'], $allowedTimes, true)
         ) {
+
             $fieldErrors['appointment_time'] = 'Please select a valid appointment time slot.';
             $errors[] = $fieldErrors['appointment_time'];
         }
 
-        // Visit reason validation
+        /*
+        |--------------------------------------------------------------------------
+        | Visit Reason Validation
+        |--------------------------------------------------------------------------
+        */
+
         if ($form['reason'] === '') {
+
             $fieldErrors['reason'] = 'Reason for visit is required.';
             $errors[] = $fieldErrors['reason'];
 
         } elseif (strlen($form['reason']) < 5) {
+
             $fieldErrors['reason'] = 'Please provide a brief reason for the visit (at least 5 characters).';
             $errors[] = $fieldErrors['reason'];
         }
 
-        // Save appointment in MySQL database
+        /*
+        |--------------------------------------------------------------------------
+        | Save Patient and Appointment in MySQL
+        |--------------------------------------------------------------------------
+        */
+
         if (empty($errors)) {
 
             $doctorName = $selectedDoctor['name'];
@@ -162,41 +287,196 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $email = $form['email'];
             $phone = $form['phone'];
             $gender = $form['gender'];
+
             $appointmentDate = $form['appointment_date'];
             $appointmentTime = $form['appointment_time'];
             $reason = $form['reason'];
 
-            $stmt = $conn->prepare(
-                "INSERT INTO appointments
-                (
-                    patient_name,
-                    email,
-                    phone,
-                    gender,
-                    doctor,
-                    appointment_date,
-                    appointment_time,
-                    reason
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            );
+            $transactionStarted = false;
 
-            $stmt->bind_param(
-                "ssssssss",
-                $patientName,
-                $email,
-                $phone,
-                $gender,
-                $doctorName,
-                $appointmentDate,
-                $appointmentTime,
-                $reason
-            );
+            try {
 
-            if ($stmt->execute()) {
+                // Start database transaction
+                $conn->begin_transaction();
+                $transactionStarted = true;
 
-                $newAppointment = [
-                    'id' => $conn->insert_id,
+                /*
+                 * Check whether patient already exists using email.
+                 */
+
+                $patientCheck = $conn->prepare(
+                    "SELECT id FROM patients WHERE email = ? LIMIT 1"
+                );
+
+                if (!$patientCheck) {
+                    throw new Exception('Unable to check patient details.');
+                }
+
+                $patientCheck->bind_param("s", $email);
+                $patientCheck->execute();
+
+                $patientResult = $patientCheck->get_result();
+                $existingPatient = $patientResult->fetch_assoc();
+
+                $patientCheck->close();
+
+                if ($existingPatient) {
+
+                    /*
+                     * Update existing patient.
+                     */
+
+                    $patientUpdate = $conn->prepare(
+                        "UPDATE patients
+                         SET name = ?, phone = ?, gender = ?
+                         WHERE id = ?"
+                    );
+
+                    if (!$patientUpdate) {
+                        throw new Exception('Unable to prepare patient update.');
+                    }
+
+                    $existingPatientId = (int) $existingPatient['id'];
+
+                    $patientUpdate->bind_param(
+                        "sssi",
+                        $patientName,
+                        $phone,
+                        $gender,
+                        $existingPatientId
+                    );
+
+                    if (!$patientUpdate->execute()) {
+                        throw new Exception('Unable to update patient details.');
+                    }
+
+                    $patientUpdate->close();
+
+                } else {
+
+                    /*
+                     * Insert new patient.
+                     */
+
+                    $temporaryPatientId = 'TEMP-' . bin2hex(random_bytes(8));
+
+                    $patientInsert = $conn->prepare(
+                        "INSERT INTO patients
+                        (
+                            patient_id,
+                            name,
+                            email,
+                            phone,
+                            gender,
+                            dob,
+                            address
+                        )
+                        VALUES (?, ?, ?, ?, ?, NULL, NULL)"
+                    );
+
+                    if (!$patientInsert) {
+                        throw new Exception('Unable to prepare patient record.');
+                    }
+
+                    $patientInsert->bind_param(
+                        "sssss",
+                        $temporaryPatientId,
+                        $patientName,
+                        $email,
+                        $phone,
+                        $gender
+                    );
+
+                    if (!$patientInsert->execute()) {
+                        throw new Exception('Unable to save patient details.');
+                    }
+
+                    $newPatientId = $conn->insert_id;
+                    $patientInsert->close();
+
+                    /*
+                     * Generate patient ID.
+                     * Example: PT-1001, PT-1002.
+                     */
+
+                    $displayPatientId = 'PT-' . str_pad(
+                        (string) ($newPatientId + 1000),
+                        4,
+                        '0',
+                        STR_PAD_LEFT
+                    );
+
+                    $patientIdUpdate = $conn->prepare(
+                        "UPDATE patients
+                         SET patient_id = ?
+                         WHERE id = ?"
+                    );
+
+                    if (!$patientIdUpdate) {
+                        throw new Exception('Unable to prepare patient ID update.');
+                    }
+
+                    $patientIdUpdate->bind_param(
+                        "si",
+                        $displayPatientId,
+                        $newPatientId
+                    );
+
+                    if (!$patientIdUpdate->execute()) {
+                        throw new Exception('Unable to generate patient ID.');
+                    }
+
+                    $patientIdUpdate->close();
+                }
+
+                /*
+                 * Insert appointment.
+                 */
+
+                $appointmentInsert = $conn->prepare(
+                    "INSERT INTO appointments
+                    (
+                        patient_name,
+                        email,
+                        phone,
+                        gender,
+                        doctor,
+                        appointment_date,
+                        appointment_time,
+                        reason
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                );
+
+                if (!$appointmentInsert) {
+                    throw new Exception('Unable to prepare appointment.');
+                }
+
+                $appointmentInsert->bind_param(
+                    "ssssssss",
+                    $patientName,
+                    $email,
+                    $phone,
+                    $gender,
+                    $doctorName,
+                    $appointmentDate,
+                    $appointmentTime,
+                    $reason
+                );
+
+                if (!$appointmentInsert->execute()) {
+                    throw new Exception('Unable to save appointment.');
+                }
+
+                $appointmentId = $conn->insert_id;
+                $appointmentInsert->close();
+
+                // Save both records permanently
+                $conn->commit();
+                $transactionStarted = false;
+
+                $successSummary = [
+                    'id' => $appointmentId,
                     'patient' => $patientName,
                     'email' => $email,
                     'phone' => $phone,
@@ -209,9 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'status' => 'Pending',
                 ];
 
-                $successSummary = $newAppointment;
-
-                // Reset form after successful submission
+                // Reset form after success
                 $form = [
                     'patient_name' => '',
                     'email' => '',
@@ -224,11 +502,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'reason' => '',
                 ];
 
-            } else {
-                $errors[] = 'Unable to save appointment. Please try again.';
-            }
+            } catch (Throwable $exception) {
 
-            $stmt->close();
+                if ($transactionStarted) {
+                    $conn->rollback();
+                }
+
+                error_log('Booking error: ' . $exception->getMessage());
+
+                $errors[] = 'Unable to save patient and appointment details. Please try again.';
+            }
         }
     }
 }
@@ -415,7 +698,7 @@ include __DIR__ . '/navbar.php';
                                     <option
                                         value="<?php echo e($doc['id']); ?>"
                                         data-specialization="<?php echo e($doc['specialization']); ?>"
-                                        <?php echo $form['doctor_id'] === $doc['id'] ? 'selected' : ''; ?>
+                                        <?php echo (string) $form['doctor_id'] === (string) $doc['id'] ? 'selected' : ''; ?>
                                     >
                                         <?php echo e($doc['name']); ?>
                                     </option>
