@@ -1,8 +1,7 @@
 
 /**
- * ROJA – Clinic Appointment System (PHP Edition)
- * Frontend UI Enhancements Only — All forms submit via real PHP POST.
- * Conflicting event.preventDefault() submit handlers have been removed.
+ * ROJA – Clinic Appointment System
+ * Frontend UI Enhancements
  */
 
 (function () {
@@ -62,6 +61,7 @@
 
         const icon = btn.querySelector('i');
         const isPassword = input.getAttribute('type') === 'password';
+
         input.setAttribute('type', isPassword ? 'text' : 'password');
         btn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
         btn.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
@@ -80,15 +80,18 @@
   function initLoginHelpers() {
     const forgotLink = document.getElementById('forgotPasswordLink');
     const alertBox = document.getElementById('loginAlert');
+
     if (!forgotLink || !alertBox) return;
 
     forgotLink.addEventListener('click', function (event) {
       event.preventDefault();
+
       alertBox.innerHTML =
         '<div class="roja-alert roja-alert-info" role="alert">' +
         '<i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>' +
         '<div>This PHP session demo has no email server. Clear your browser cookies or start a new session in XAMPP to reset the session password.</div>' +
         '</div>';
+
       alertBox.classList.remove('d-none');
     });
   }
@@ -106,10 +109,12 @@
 
     function syncSpecialization() {
       if (!doctorSelect || !specInput) return;
+
       const selectedOption = doctorSelect.options[doctorSelect.selectedIndex];
       const specialization = selectedOption
         ? selectedOption.getAttribute('data-specialization')
         : '';
+
       specInput.value = specialization || '';
     }
 
@@ -121,12 +126,9 @@
     if (resetBtn) {
       resetBtn.addEventListener('click', function (event) {
         event.preventDefault();
+
         form.querySelectorAll('input:not([type="hidden"]), textarea').forEach(function (el) {
-          if (el.id === 'bookingDate') {
-            el.value = el.min || '';
-          } else {
-            el.value = '';
-          }
+          el.value = el.id === 'bookingDate' ? (el.min || '') : '';
           el.classList.remove('is-invalid');
         });
 
@@ -141,12 +143,14 @@
 
         const alertBox = document.getElementById('bookingAlert');
         if (alertBox) alertBox.classList.add('d-none');
+
+        syncSpecialization();
       });
     }
   }
 
   /* ------------------------------------------------------------------------
-     5. Appointments Page
+     5. Appointments: Search, Filter, Sorting and Pagination
      ------------------------------------------------------------------------ */
   function initAppointmentsTable() {
     const tableBody = document.getElementById('appointmentsTableBody');
@@ -154,67 +158,236 @@
 
     const searchInput = document.getElementById('appointmentSearch');
     const statusSelect = document.getElementById('appointmentStatusSelect');
+    const sortSelect = document.getElementById('appointmentSort');
+    const pageSizeSelect = document.getElementById('appointmentPageSize');
+
     const filterTabs = document.querySelectorAll('[data-status-filter]');
     const countLabel = document.getElementById('appointmentResultCount');
     const emptyState = document.getElementById('appointmentsEmptyState');
+    const pageInfo = document.getElementById('appointmentPageInfo');
+    const prevBtn = document.getElementById('appointmentPrevPage');
+    const nextBtn = document.getElementById('appointmentNextPage');
+
+    // Keep the original appointment rows.
+    const originalRows = Array.from(tableBody.querySelectorAll('tr'))
+      .filter(row => row.dataset.id);
 
     let activeStatus = 'all';
+    let currentPage = 1;
+    let pageSize = pageSizeSelect ? Number(pageSizeSelect.value) : 10;
 
-    function filterRows() {
-      const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-      const rows = Array.from(tableBody.querySelectorAll('tr'));
-      let visibleCount = 0;
+    function getSortValue(row, key) {
+      switch (key) {
+        case 'id':
+          return Number(row.dataset.id || 0);
 
-      rows.forEach(function (row) {
-        const rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
-        const text = row.textContent.toLowerCase();
-        const matchesStatus = activeStatus === 'all' || rowStatus === activeStatus;
-        const matchesQuery = !query || text.includes(query);
+        case 'patient':
+          return (row.dataset.patient || '').toLowerCase();
 
-        if (matchesStatus && matchesQuery) {
-          row.classList.remove('d-none');
-          visibleCount++;
-        } else {
+        case 'doctor':
+          return (row.dataset.doctor || '').toLowerCase();
+
+        case 'date':
+          return row.dataset.date || '';
+
+        case 'status':
+          return (row.dataset.status || '').toLowerCase();
+
+        default:
+          return Number(row.dataset.id || 0);
+      }
+    }
+
+    function getFilteredRows() {
+      const query = searchInput
+        ? searchInput.value.trim().toLowerCase()
+        : '';
+
+      let rows = originalRows.filter(function (row) {
+        const searchText = [
+          row.dataset.id,
+          row.dataset.patient,
+          row.dataset.email,
+          row.dataset.phone,
+          row.dataset.doctor,
+          row.dataset.date,
+          row.dataset.time,
+          row.dataset.reason,
+          row.dataset.status
+        ].join(' ').toLowerCase();
+
+        const matchesSearch = !query || searchText.includes(query);
+
+        const rowStatus = (row.dataset.status || '').toLowerCase();
+
+        const matchesStatus =
+          activeStatus === 'all' || rowStatus === activeStatus;
+
+        return matchesSearch && matchesStatus;
+      });
+
+      const sortValue = sortSelect ? sortSelect.value : 'id-desc';
+      const parts = sortValue.split('-');
+      const sortKey = parts[0];
+      const direction = parts[1] === 'desc' ? -1 : 1;
+
+      rows.sort(function (a, b) {
+        const valueA = getSortValue(a, sortKey);
+        const valueB = getSortValue(b, sortKey);
+
+        if (typeof valueA === 'number' && typeof valueB === 'number') {
+          return (valueA - valueB) * direction;
+        }
+
+        return String(valueA).localeCompare(String(valueB)) * direction;
+      });
+
+      return rows;
+    }
+
+    function updateTable() {
+      const filteredRows = getFilteredRows();
+      const totalRows = filteredRows.length;
+      const totalPages = Math.ceil(totalRows / pageSize);
+
+      if (totalRows === 0) {
+        currentPage = 1;
+      } else {
+        currentPage = Math.max(1, Math.min(currentPage, totalPages));
+      }
+
+      const startIndex = (currentPage - 1) * pageSize;
+      const pageRows = filteredRows.slice(startIndex, startIndex + pageSize);
+
+      // Hide every original row.
+      originalRows.forEach(function (row) {
+        row.classList.add('d-none');
+      });
+
+      // Show rows for the current page.
+      pageRows.forEach(function (row) {
+        tableBody.appendChild(row);
+        row.classList.remove('d-none');
+      });
+
+      // Keep the remaining rows hidden.
+      filteredRows.forEach(function (row) {
+        if (!pageRows.includes(row)) {
+          tableBody.appendChild(row);
           row.classList.add('d-none');
         }
       });
 
       if (countLabel) {
         countLabel.textContent =
-          visibleCount + ' ' + (visibleCount === 1 ? 'appointment' : 'appointments') + ' shown';
+          totalRows + ' ' +
+          (totalRows === 1 ? 'appointment' : 'appointments') +
+          ' found';
       }
 
       if (emptyState) {
-        emptyState.classList.toggle('d-none', visibleCount > 0);
+        emptyState.classList.toggle('d-none', totalRows !== 0);
+      }
+
+      if (pageInfo) {
+        pageInfo.textContent = totalRows === 0
+          ? 'Page 0 of 0'
+          : 'Page ' + currentPage + ' of ' + totalPages;
+      }
+
+      if (prevBtn) {
+        prevBtn.disabled = currentPage <= 1 || totalRows === 0;
+      }
+
+      if (nextBtn) {
+        nextBtn.disabled = currentPage >= totalPages || totalRows === 0;
       }
     }
 
-    if (searchInput) searchInput.addEventListener('input', filterRows);
+    function resetToFirstPage() {
+      currentPage = 1;
+      updateTable();
+    }
 
+    // Live search.
+    if (searchInput) {
+      searchInput.addEventListener('input', resetToFirstPage);
+    }
+
+    // Status dropdown.
     if (statusSelect) {
       statusSelect.addEventListener('change', function () {
         activeStatus = statusSelect.value.toLowerCase();
+
         filterTabs.forEach(function (tab) {
-          tab.classList.toggle('active', tab.getAttribute('data-status-filter') === activeStatus);
+          tab.classList.toggle(
+            'active',
+            tab.dataset.statusFilter === activeStatus
+          );
         });
-        filterRows();
+
+        resetToFirstPage();
       });
     }
 
+    // Status filter tabs.
     filterTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
-        activeStatus = (tab.getAttribute('data-status-filter') || 'all').toLowerCase();
+        activeStatus = (tab.dataset.statusFilter || 'all').toLowerCase();
 
-        filterTabs.forEach(function (t) {
-          t.classList.remove('active');
+        filterTabs.forEach(function (item) {
+          item.classList.toggle('active', item === tab);
         });
 
-        tab.classList.add('active');
-        if (statusSelect) statusSelect.value = activeStatus;
-        filterRows();
+        if (statusSelect) {
+          statusSelect.value = activeStatus;
+        }
+
+        resetToFirstPage();
       });
     });
 
+    // Sorting.
+    if (sortSelect) {
+      sortSelect.addEventListener('change', resetToFirstPage);
+    }
+
+    // Rows per page.
+    if (pageSizeSelect) {
+      pageSizeSelect.addEventListener('change', function () {
+        pageSize = Number(pageSizeSelect.value);
+
+        if (![5, 10, 25].includes(pageSize)) {
+          pageSize = 10;
+        }
+
+        resetToFirstPage();
+      });
+    }
+
+    // Previous page.
+    if (prevBtn) {
+      prevBtn.addEventListener('click', function () {
+        if (currentPage > 1) {
+          currentPage--;
+          updateTable();
+        }
+      });
+    }
+
+    // Next page.
+    if (nextBtn) {
+      nextBtn.addEventListener('click', function () {
+        const totalPages = Math.ceil(getFilteredRows().length / pageSize);
+
+        if (currentPage < totalPages) {
+          currentPage++;
+          updateTable();
+        }
+      });
+    }
+
+    // View appointment details.
     tableBody.addEventListener('click', function (event) {
       const viewBtn = event.target.closest('[data-action="view-appointment"]');
       if (!viewBtn) return;
@@ -222,22 +395,19 @@
       const row = viewBtn.closest('tr');
       if (!row) return;
 
-      setText('modalAptId', row.getAttribute('data-id'));
-      setText('modalAptPatient', row.getAttribute('data-patient'));
-
-      // Additional patient details
-      setText('modalAptEmail', row.getAttribute('data-email'));
-      setText('modalAptPhone', row.getAttribute('data-phone'));
-      setText('modalAptGender', row.getAttribute('data-gender'));
-
-      setText('modalAptDoctor', row.getAttribute('data-doctor'));
-      setText('modalAptDate', row.getAttribute('data-date'));
-      setText('modalAptTime', row.getAttribute('data-time'));
-      setText('modalAptReason', row.getAttribute('data-reason'));
-      setText('modalAptStatus', row.getAttribute('data-status-label'));
+      setText('modalAptId', row.dataset.id);
+      setText('modalAptPatient', row.dataset.patient);
+      setText('modalAptEmail', row.dataset.email);
+      setText('modalAptPhone', row.dataset.phone);
+      setText('modalAptGender', row.dataset.gender);
+      setText('modalAptDoctor', row.dataset.doctor);
+      setText('modalAptDate', row.dataset.date);
+      setText('modalAptTime', row.dataset.time);
+      setText('modalAptReason', row.dataset.reason);
+      setText('modalAptStatus', row.dataset.statusLabel);
     });
 
-    filterRows();
+    updateTable();
   }
 
   /* ------------------------------------------------------------------------
@@ -261,12 +431,14 @@
       rows.forEach(function (row) {
         const matches = !query || row.textContent.toLowerCase().includes(query);
         row.classList.toggle('d-none', !matches);
+
         if (matches) visibleCount++;
       });
 
       if (countLabel) {
         countLabel.textContent =
-          visibleCount + ' ' + (visibleCount === 1 ? 'patient' : 'patients') + ' shown';
+          visibleCount + ' ' +
+          (visibleCount === 1 ? 'patient' : 'patients') + ' shown';
       }
 
       if (emptyState) {
@@ -274,17 +446,26 @@
       }
     }
 
-    if (searchInput) searchInput.addEventListener('input', filterPatients);
+    if (searchInput) {
+      searchInput.addEventListener('input', filterPatients);
+    }
 
     if (addPatientBtn && form) {
       addPatientBtn.addEventListener('click', function () {
-        document.getElementById('pfId').value = '';
-        document.getElementById('pfName').value = '';
-        document.getElementById('pfEmail').value = '';
-        document.getElementById('pfPhone').value = '';
-        document.getElementById('pfGender').value = 'Female';
-        document.getElementById('pfDob').value = '';
-        document.getElementById('pfAddress').value = '';
+        const fields = {
+          pfId: '',
+          pfName: '',
+          pfEmail: '',
+          pfPhone: '',
+          pfGender: 'Female',
+          pfDob: '',
+          pfAddress: ''
+        };
+
+        Object.keys(fields).forEach(function (id) {
+          const field = document.getElementById(id);
+          if (field) field.value = fields[id];
+        });
 
         setText('patientFormModalLabel', 'Add New Patient');
         setText('patientFormSubmitBtn', 'Add Patient');
@@ -299,28 +480,35 @@
         const row = viewBtn.closest('tr');
         if (!row) return;
 
-        setText('viewPatientId', row.getAttribute('data-id'));
-        setText('viewPatientName', row.getAttribute('data-name'));
-        setText('viewPatientEmail', row.getAttribute('data-email'));
-        setText('viewPatientPhone', row.getAttribute('data-phone'));
-        setText('viewPatientGender', row.getAttribute('data-gender'));
-        setText('viewPatientDob', row.getAttribute('data-dob'));
-        setText('viewPatientAddress', row.getAttribute('data-address'));
+        setText('viewPatientId', row.dataset.id);
+        setText('viewPatientName', row.dataset.name);
+        setText('viewPatientEmail', row.dataset.email);
+        setText('viewPatientPhone', row.dataset.phone);
+        setText('viewPatientGender', row.dataset.gender);
+        setText('viewPatientDob', row.dataset.dob);
+        setText('viewPatientAddress', row.dataset.address);
       }
 
       if (editBtn) {
         const row = editBtn.closest('tr');
         if (!row) return;
 
-        document.getElementById('pfId').value = row.getAttribute('data-id') || '';
-        document.getElementById('pfName').value = row.getAttribute('data-name') || '';
-        document.getElementById('pfEmail').value = row.getAttribute('data-email') || '';
-        document.getElementById('pfPhone').value = row.getAttribute('data-phone') || '';
-        document.getElementById('pfGender').value = row.getAttribute('data-gender') || 'Female';
-        document.getElementById('pfDob').value = row.getAttribute('data-dob') || '';
-        document.getElementById('pfAddress').value = row.getAttribute('data-address') || '';
+        const fields = {
+          pfId: row.dataset.id,
+          pfName: row.dataset.name,
+          pfEmail: row.dataset.email,
+          pfPhone: row.dataset.phone,
+          pfGender: row.dataset.gender,
+          pfDob: row.dataset.dob,
+          pfAddress: row.dataset.address
+        };
 
-        setText('patientFormModalLabel', 'Edit Patient (' + row.getAttribute('data-id') + ')');
+        Object.keys(fields).forEach(function (id) {
+          const field = document.getElementById(id);
+          if (field) field.value = fields[id] || '';
+        });
+
+        setText('patientFormModalLabel', 'Edit Patient (' + row.dataset.id + ')');
         setText('patientFormSubmitBtn', 'Save Changes');
       }
     });
@@ -349,12 +537,14 @@
       cols.forEach(function (col) {
         const matches = !query || col.textContent.toLowerCase().includes(query);
         col.classList.toggle('d-none', !matches);
+
         if (matches) visibleCount++;
       });
 
       if (countLabel) {
         countLabel.textContent =
-          visibleCount + ' ' + (visibleCount === 1 ? 'doctor' : 'doctors') + ' listed';
+          visibleCount + ' ' +
+          (visibleCount === 1 ? 'doctor' : 'doctors') + ' listed';
       }
 
       if (emptyState) {
@@ -362,16 +552,25 @@
       }
     }
 
-    if (searchInput) searchInput.addEventListener('input', filterDoctors);
+    if (searchInput) {
+      searchInput.addEventListener('input', filterDoctors);
+    }
 
     if (addBtn && form) {
       addBtn.addEventListener('click', function () {
-        document.getElementById('dfId').value = '';
-        document.getElementById('dfName').value = '';
-        document.getElementById('dfSpec').value = '';
-        document.getElementById('dfEmail').value = '';
-        document.getElementById('dfPhone').value = '';
-        document.getElementById('dfAvail').value = '';
+        const fields = {
+          dfId: '',
+          dfName: '',
+          dfSpec: '',
+          dfEmail: '',
+          dfPhone: '',
+          dfAvail: ''
+        };
+
+        Object.keys(fields).forEach(function (id) {
+          const field = document.getElementById(id);
+          if (field) field.value = fields[id];
+        });
 
         setText('doctorFormModalLabel', 'Add New Doctor');
         setText('doctorFormSubmitBtn', 'Add Doctor');
@@ -386,26 +585,33 @@
         const card = viewBtn.closest('[data-doctor-card]');
         if (!card) return;
 
-        setText('viewDoctorId', card.getAttribute('data-id'));
-        setText('viewDoctorName', card.getAttribute('data-name'));
-        setText('viewDoctorSpec', card.getAttribute('data-spec'));
-        setText('viewDoctorEmail', card.getAttribute('data-email'));
-        setText('viewDoctorPhone', card.getAttribute('data-phone'));
-        setText('viewDoctorAvail', card.getAttribute('data-avail'));
+        setText('viewDoctorId', card.dataset.id);
+        setText('viewDoctorName', card.dataset.name);
+        setText('viewDoctorSpec', card.dataset.spec);
+        setText('viewDoctorEmail', card.dataset.email);
+        setText('viewDoctorPhone', card.dataset.phone);
+        setText('viewDoctorAvail', card.dataset.avail);
       }
 
       if (editBtn) {
         const card = editBtn.closest('[data-doctor-card]');
         if (!card) return;
 
-        document.getElementById('dfId').value = card.getAttribute('data-id') || '';
-        document.getElementById('dfName').value = card.getAttribute('data-name') || '';
-        document.getElementById('dfSpec').value = card.getAttribute('data-spec') || '';
-        document.getElementById('dfEmail').value = card.getAttribute('data-email') || '';
-        document.getElementById('dfPhone').value = card.getAttribute('data-phone') || '';
-        document.getElementById('dfAvail').value = card.getAttribute('data-avail') || '';
+        const fields = {
+          dfId: card.dataset.id,
+          dfName: card.dataset.name,
+          dfSpec: card.dataset.spec,
+          dfEmail: card.dataset.email,
+          dfPhone: card.dataset.phone,
+          dfAvail: card.dataset.avail
+        };
 
-        setText('doctorFormModalLabel', 'Edit Doctor (' + card.getAttribute('data-id') + ')');
+        Object.keys(fields).forEach(function (id) {
+          const field = document.getElementById(id);
+          if (field) field.value = fields[id] || '';
+        });
+
+        setText('doctorFormModalLabel', 'Edit Doctor (' + card.dataset.id + ')');
         setText('doctorFormSubmitBtn', 'Save Changes');
       }
     });
@@ -433,6 +639,7 @@
 
       if (editActions) editActions.classList.remove('d-none');
       editToggleBtn.classList.add('d-none');
+
       if (editableInputs[0]) editableInputs[0].focus();
     });
 
@@ -461,7 +668,6 @@
   function initDeleteConfirmation() {
     document.addEventListener('submit', function (event) {
       const form = event.target.closest('form[data-confirm]');
-
       if (!form) return;
 
       const message =

@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-// Fetch appointments from MySQL database
+// Fetch appointments from MySQL
 $appointments = [];
 
 $result = $conn->query(
@@ -86,7 +86,6 @@ $result = $conn->query(
 
 if ($result) {
     while ($row = $result->fetch_assoc()) {
-
         $appointments[] = [
             'id' => $row['id'],
             'patient' => $row['patient_name'],
@@ -106,7 +105,7 @@ $flash = get_flash();
 $totalCount = count($appointments);
 
 $pageTitle = 'Appointments — ROJA Clinic Appointment System';
-$pageDescription = 'View, search, filter, and manage clinic appointments with Confirmed, Pending, and Completed statuses.';
+$pageDescription = 'View, search, filter, sort, and manage clinic appointments.';
 $activePage = 'appointments.php';
 $breadcrumbName = 'Appointments';
 
@@ -198,7 +197,7 @@ include __DIR__ . '/navbar.php';
     <div>
         <h1 class="page-title">Appointments</h1>
         <p class="page-subtitle">
-            Search, filter by status, and review scheduled outpatient consultations.
+            Search, filter, sort, and manage scheduled outpatient consultations.
         </p>
     </div>
 
@@ -219,37 +218,58 @@ include __DIR__ . '/navbar.php';
 <section class="surface-card">
 
     <div class="surface-card-header">
-        <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3 w-100 justify-content-between">
+        <div class="d-flex flex-column gap-3 w-100">
 
-            <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2">
+            <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-3 justify-content-between">
 
-                <div class="search-field">
+                <div class="search-field flex-grow-1" style="max-width: 420px;">
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <input
                         type="search"
                         id="appointmentSearch"
                         class="form-control"
-                        placeholder="Search patient, doctor, or ID..."
+                        placeholder="Search patient, doctor, email, or ID..."
                         aria-label="Search appointments"
                     />
                 </div>
 
-                <select
-                    id="appointmentStatusSelect"
-                    class="form-select d-md-none"
-                    aria-label="Filter appointments by status"
-                >
-                    <option value="all" selected>All Statuses</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="pending">Pending</option>
-                    <option value="completed">Completed</option>
-                </select>
+                <div class="d-flex flex-wrap align-items-center gap-2">
 
+                    <select
+                        id="appointmentSort"
+                        class="form-select"
+                        aria-label="Sort appointments"
+                        style="min-width: 180px;"
+                    >
+                        <option value="id-desc">Newest First</option>
+                        <option value="id-asc">Oldest First</option>
+                        <option value="patient-asc">Patient: A to Z</option>
+                        <option value="patient-desc">Patient: Z to A</option>
+                        <option value="doctor-asc">Doctor: A to Z</option>
+                        <option value="doctor-desc">Doctor: Z to A</option>
+                        <option value="date-asc">Date: Earliest First</option>
+                        <option value="date-desc">Date: Latest First</option>
+                        <option value="status-asc">Status: A to Z</option>
+                    </select>
+
+                    <select
+                        id="appointmentStatusSelect"
+                        class="form-select"
+                        aria-label="Filter appointments by status"
+                        style="min-width: 150px;"
+                    >
+                        <option value="all" selected>All Statuses</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="pending">Pending</option>
+                        <option value="completed">Completed</option>
+                    </select>
+
+                </div>
             </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
 
-                <div class="filter-tabs d-none d-md-inline-flex" role="group" aria-label="Status filter">
+                <div class="filter-tabs d-inline-flex flex-wrap" role="group" aria-label="Status filter">
                     <button type="button" class="filter-tab-btn active" data-status-filter="all">All</button>
                     <button type="button" class="filter-tab-btn" data-status-filter="confirmed">Confirmed</button>
                     <button type="button" class="filter-tab-btn" data-status-filter="pending">Pending</button>
@@ -335,7 +355,6 @@ include __DIR__ . '/navbar.php';
                     <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1 align-items-center">
 
-                            <!-- View Appointment -->
                             <button
                                 type="button"
                                 class="btn-icon-action"
@@ -348,7 +367,6 @@ include __DIR__ . '/navbar.php';
                                 <i class="bi bi-eye"></i>
                             </button>
 
-                            <!-- Edit Appointment -->
                             <a
                                 href="edit_appointment.php?id=<?php echo e($apt['id']); ?>"
                                 class="btn-icon-action"
@@ -359,7 +377,6 @@ include __DIR__ . '/navbar.php';
                             </a>
 
 <?php if ($statusKey === 'pending'): ?>
-                            <!-- Confirm Appointment -->
                             <form method="POST" action="appointments.php" class="d-inline">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="confirm">
@@ -377,7 +394,6 @@ include __DIR__ . '/navbar.php';
 <?php endif; ?>
 
 <?php if ($statusKey !== 'completed'): ?>
-                            <!-- Complete Appointment -->
                             <form method="POST" action="appointments.php" class="d-inline">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="complete">
@@ -394,7 +410,6 @@ include __DIR__ . '/navbar.php';
                             </form>
 <?php endif; ?>
 
-                            <!-- Delete Appointment -->
                             <form
                                 method="POST"
                                 action="appointments.php"
@@ -434,6 +449,40 @@ include __DIR__ . '/navbar.php';
         <p class="small mb-0">
             Try clearing your search term, changing the status filter, or booking a new slot.
         </p>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-3 p-3 border-top">
+
+        <div class="d-flex align-items-center gap-2">
+            <label for="appointmentPageSize" class="small text-secondary text-nowrap">
+                Rows per page
+            </label>
+
+            <select id="appointmentPageSize" class="form-select form-select-sm" style="width: 85px;">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+            </select>
+        </div>
+
+        <div class="d-flex align-items-center gap-3">
+            <span id="appointmentPageInfo" class="small text-secondary">
+                Page 1 of 1
+            </span>
+
+            <div class="btn-group btn-group-sm" role="group" aria-label="Appointment pagination">
+                <button type="button" class="btn btn-outline-secondary" id="appointmentPrevPage" disabled>
+                    <i class="bi bi-chevron-left"></i>
+                    Previous
+                </button>
+
+                <button type="button" class="btn btn-outline-secondary" id="appointmentNextPage" disabled>
+                    Next
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+
     </div>
 
 </section>
