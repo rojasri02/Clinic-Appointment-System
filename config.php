@@ -2,12 +2,12 @@
 <?php
 /**
  * ROJA – Clinic Appointment System
- * Session setup, sample data seeding, and shared validation/security helpers.
- * No database is used; all records are stored temporarily in $_SESSION.
+ * Session setup and shared validation/security helpers.
  */
 
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
@@ -15,11 +15,12 @@ if (session_status() === PHP_SESSION_NONE) {
         'samesite' => 'Lax',
         'secure' => $isHttps,
     ]);
+
     session_start();
 }
 
 /**
- * Safely escape output to prevent Cross-Site Scripting (XSS).
+ * Safely escape output.
  */
 function e($value): string
 {
@@ -27,29 +28,31 @@ function e($value): string
 }
 
 /**
- * Generate or retrieve a per-session CSRF token for POST forms.
+ * Generate CSRF token.
  */
 function csrf_token(): string
 {
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
+
     return $_SESSION['csrf_token'];
 }
 
 /**
- * Validate a submitted CSRF token against the session token.
+ * Verify CSRF token.
  */
 function verify_csrf(): bool
 {
     $submitted = $_POST['csrf_token'] ?? '';
+
     return is_string($submitted)
         && isset($_SESSION['csrf_token'])
         && hash_equals($_SESSION['csrf_token'], $submitted);
 }
 
 /**
- * Render a hidden CSRF input inside forms.
+ * CSRF hidden input.
  */
 function csrf_field(): string
 {
@@ -57,7 +60,7 @@ function csrf_field(): string
 }
 
 /**
- * Store a one-time flash alert in the session.
+ * Flash message.
  */
 function set_flash(string $type, string $message): void
 {
@@ -68,31 +71,36 @@ function set_flash(string $type, string $message): void
 }
 
 /**
- * Retrieve and clear the current flash alert.
+ * Get flash message.
  */
 function get_flash(): ?array
 {
     if (!isset($_SESSION['flash'])) {
         return null;
     }
+
     $flash = $_SESSION['flash'];
     unset($_SESSION['flash']);
+
     return $flash;
 }
 
 /**
- * Render a styled ROJA alert box safely.
+ * Render alert.
  */
 function render_alert(string $type, string $message, bool $escapeMessage = true): string
 {
     $allowedTypes = ['success', 'danger', 'info'];
     $variant = in_array($type, $allowedTypes, true) ? $type : 'info';
+
     $icons = [
         'success' => 'bi-check-circle-fill',
         'danger' => 'bi-exclamation-circle-fill',
         'info' => 'bi-info-circle-fill',
     ];
+
     $content = $escapeMessage ? e($message) : $message;
+
     return '<div class="roja-alert roja-alert-' . $variant . '" role="alert">'
         . '<i class="bi ' . $icons[$variant] . ' mt-1 flex-shrink-0"></i>'
         . '<div>' . $content . '</div>'
@@ -100,20 +108,24 @@ function render_alert(string $type, string $message, bool $escapeMessage = true)
 }
 
 /**
- * Render a list of validation errors inside an alert banner.
+ * Render validation errors.
  */
 function render_error_list(array $errors): string
 {
     if (empty($errors)) {
         return '';
     }
+
     if (count($errors) === 1) {
         return render_alert('danger', reset($errors));
     }
+
     $items = '';
+
     foreach ($errors as $error) {
         $items .= '<li>' . e($error) . '</li>';
     }
+
     return render_alert(
         'danger',
         '<strong>Please fix the following errors:</strong><ul class="mb-0 mt-1 ps-3">' . $items . '</ul>',
@@ -122,10 +134,7 @@ function render_error_list(array $errors): string
 }
 
 /**
- * Validate an Indian mobile number.
- * Accepts 10 digits or +91 / 91 country code.
- * Must start with 6, 7, 8 or 9.
- * Rejects repeated and descending sequential numbers.
+ * Validate Indian mobile number.
  */
 function is_valid_phone(string $phone): bool
 {
@@ -157,79 +166,101 @@ function is_valid_phone(string $phone): bool
 }
 
 /**
- * Validate a strict YYYY-MM-DD date string.
+ * Validate date.
  */
 function is_valid_date(string $date): bool
 {
     $parsed = DateTime::createFromFormat('Y-m-d', $date);
+
     return $parsed !== false && $parsed->format('Y-m-d') === $date;
 }
 
 /**
- * Format YYYY-MM-DD into a human-friendly label like "21 Dec 2026".
+ * Format date.
  */
 function format_display_date(string $date): string
 {
     $parsed = DateTime::createFromFormat('Y-m-d', $date);
+
     return $parsed ? $parsed->format('d M Y') : $date;
 }
 
 /**
- * Build up to 2 uppercase initials from a doctor's name.
+ * Doctor initials.
  */
 function doctor_initials(string $name): string
 {
     $clean = trim(preg_replace('/^Dr\.\s*/i', '', $name));
     $parts = preg_split('/\s+/', $clean) ?: [];
+
     $initials = '';
+
     foreach (array_slice($parts, 0, 2) as $part) {
         if ($part !== '') {
             $initials .= strtoupper(substr($part, 0, 1));
         }
     }
+
     return $initials !== '' ? $initials : 'DR';
 }
 
 /**
- * Return the CSS class and icon for an appointment status.
+ * Appointment status badge.
  */
 function status_badge_meta(string $status): array
 {
     switch (strtolower($status)) {
         case 'confirmed':
-            return ['class' => 'status-confirmed', 'icon' => 'bi-check-circle', 'label' => 'Confirmed'];
+            return [
+                'class' => 'status-confirmed',
+                'icon' => 'bi-check-circle',
+                'label' => 'Confirmed'
+            ];
+
         case 'completed':
-            return ['class' => 'status-completed', 'icon' => 'bi-check2-all', 'label' => 'Completed'];
+            return [
+                'class' => 'status-completed',
+                'icon' => 'bi-check2-all',
+                'label' => 'Completed'
+            ];
+
         default:
-            return ['class' => 'status-pending', 'icon' => 'bi-clock', 'label' => 'Pending'];
+            return [
+                'class' => 'status-pending',
+                'icon' => 'bi-clock',
+                'label' => 'Pending'
+            ];
     }
 }
 
 /**
- * Generate the next prefixed ID from a session array.
+ * Generate next record ID.
  */
 function next_record_id(array $records, string $prefix, int $startNumber): string
 {
     $max = $startNumber - 1;
+
     foreach ($records as $record) {
         $id = (string)($record['id'] ?? '');
+
         if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', $id, $m)) {
             $num = (int)$m[1];
+
             if ($num > $max) {
                 $max = $num;
             }
         }
     }
+
     return $prefix . '-' . ($max + 1);
 }
 
 /**
- * Seed default session data once per browser session.
+ * Seed default session data.
  */
 function seed_clinic_session(): void
 {
     if (!isset($_SESSION['admin'])) {
-        $envPassword = getenv('ROJA_ADMIN_PASSWORD');
         $_SESSION['admin'] = [
             'id' => 'ADM-01',
             'name' => 'Roja Sri',
@@ -239,9 +270,6 @@ function seed_clinic_session(): void
             'department' => 'Operations',
             'joined' => '15 Jan 2025',
             'avatar' => 'images/admin-avatar.jpg',
-            'password_hash' => ($envPassword !== false && $envPassword !== '')
-                ? password_hash($envPassword, PASSWORD_DEFAULT)
-                : null,
         ];
     }
 
@@ -360,7 +388,6 @@ function seed_clinic_session(): void
             [
                 'id' => 'PT-1006',
                 'name' => 'Arjun Balaji',
-                'specialization' => '',
                 'email' => 'arjun.balaji@example.com',
                 'phone' => '+91 98840 60128',
                 'gender' => 'Male',
@@ -489,7 +516,8 @@ function seed_clinic_session(): void
 }
 
 /**
- * Redirect unauthenticated visitors back to the login page.
+ * Protect every admin-only page.
+ * Unauthenticated users are redirected to index.php.
  */
 function require_admin_login(): void
 {
@@ -501,15 +529,16 @@ function require_admin_login(): void
 }
 
 /**
- * Find a doctor record by ID.
+ * Find doctor by ID.
  */
 function find_doctor_by_id(string $doctorId): ?array
 {
     foreach ($_SESSION['doctors'] ?? [] as $doctor) {
-        if ($doctor['id'] === $doctorId) {
+        if (($doctor['id'] ?? '') === $doctorId) {
             return $doctor;
         }
     }
+
     return null;
 }
 
