@@ -1,3 +1,4 @@
+
 /**
  * ROJA – Clinic Appointment System
  * Frontend UI Enhancements
@@ -167,7 +168,6 @@
     const prevBtn = document.getElementById('appointmentPrevPage');
     const nextBtn = document.getElementById('appointmentNextPage');
 
-    // Appointment rows can be refreshed by AJAX.
     let originalRows = Array.from(tableBody.querySelectorAll('tr'))
       .filter(row => row.dataset.id);
 
@@ -175,7 +175,6 @@
     let currentPage = 1;
     let pageSize = pageSizeSelect ? Number(pageSizeSelect.value) : 10;
 
-    // AJAX search variables.
     let searchTimer = null;
     let searchRequestId = 0;
     let searchController = null;
@@ -188,19 +187,14 @@
       switch (key) {
         case 'id':
           return Number(row.dataset.id || 0);
-
         case 'patient':
           return (row.dataset.patient || '').toLowerCase();
-
         case 'doctor':
           return (row.dataset.doctor || '').toLowerCase();
-
         case 'date':
           return row.dataset.date || '';
-
         case 'status':
           return (row.dataset.status || '').toLowerCase();
-
         default:
           return Number(row.dataset.id || 0);
       }
@@ -225,9 +219,7 @@
         ].join(' ').toLowerCase();
 
         const matchesSearch = !query || searchText.includes(query);
-
         const rowStatus = (row.dataset.status || '').toLowerCase();
-
         const matchesStatus =
           activeStatus === 'all' || rowStatus === activeStatus;
 
@@ -267,18 +259,15 @@
       const startIndex = (currentPage - 1) * pageSize;
       const pageRows = filteredRows.slice(startIndex, startIndex + pageSize);
 
-      // Hide all appointment rows.
       originalRows.forEach(function (row) {
         row.classList.add('d-none');
       });
 
-      // Display only current page rows.
       pageRows.forEach(function (row) {
         tableBody.appendChild(row);
         row.classList.remove('d-none');
       });
 
-      // Keep other filtered rows hidden.
       filteredRows.forEach(function (row) {
         if (!pageRows.includes(row)) {
           tableBody.appendChild(row);
@@ -317,19 +306,16 @@
       updateTable();
     }
 
-    // Fetch matching appointments from PHP without reloading the page.
     async function fetchAppointments() {
       if (!searchInput || !searchUrl) return;
 
       const requestId = ++searchRequestId;
 
-      // Cancel the previous request if it is still running.
       if (searchController) {
         searchController.abort();
       }
 
       searchController = new AbortController();
-
       const query = searchInput.value.trim();
 
       if (countLabel) {
@@ -351,17 +337,14 @@
 
         const data = await response.json();
 
-        // Ignore outdated search responses.
         if (requestId !== searchRequestId) return;
 
         if (!response.ok || !data.success) {
           throw new Error(data.message || 'Unable to search appointments.');
         }
 
-        // Replace table rows with the server search results.
         tableBody.innerHTML = data.html || '';
 
-        // Refresh the row references after replacing the HTML.
         originalRows = Array.from(tableBody.querySelectorAll('tr'))
           .filter(row => row.dataset.id);
 
@@ -370,7 +353,6 @@
 
       } catch (error) {
         if (error.name === 'AbortError') return;
-
         if (requestId !== searchRequestId) return;
 
         console.error('Appointment search error:', error);
@@ -381,18 +363,13 @@
       }
     }
 
-    // AJAX live search with debounce.
     if (searchInput) {
       searchInput.addEventListener('input', function () {
         clearTimeout(searchTimer);
-
-        searchTimer = setTimeout(function () {
-          fetchAppointments();
-        }, 300);
+        searchTimer = setTimeout(fetchAppointments, 300);
       });
     }
 
-    // Status dropdown.
     if (statusSelect) {
       statusSelect.addEventListener('change', function () {
         activeStatus = statusSelect.value.toLowerCase();
@@ -408,7 +385,6 @@
       });
     }
 
-    // Status filter tabs.
     filterTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
         activeStatus = (tab.dataset.statusFilter || 'all').toLowerCase();
@@ -425,12 +401,10 @@
       });
     });
 
-    // Sorting.
     if (sortSelect) {
       sortSelect.addEventListener('change', resetToFirstPage);
     }
 
-    // Rows per page.
     if (pageSizeSelect) {
       pageSizeSelect.addEventListener('change', function () {
         pageSize = Number(pageSizeSelect.value);
@@ -443,7 +417,6 @@
       });
     }
 
-    // Previous page.
     if (prevBtn) {
       prevBtn.addEventListener('click', function () {
         if (currentPage > 1) {
@@ -453,7 +426,6 @@
       });
     }
 
-    // Next page.
     if (nextBtn) {
       nextBtn.addEventListener('click', function () {
         const totalPages = Math.ceil(getFilteredRows().length / pageSize);
@@ -465,8 +437,6 @@
       });
     }
 
-    // View appointment details.
-    // Event delegation also works for rows inserted through AJAX.
     tableBody.addEventListener('click', function (event) {
       const viewBtn = event.target.closest('[data-action="view-appointment"]');
       if (!viewBtn) return;
@@ -596,7 +566,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. Doctors Page
+     7. Doctors Page - Doctor Photo Support
      ------------------------------------------------------------------------ */
   function initDoctorsPage() {
     const grid = document.getElementById('doctorsGrid');
@@ -635,8 +605,11 @@
       searchInput.addEventListener('input', filterDoctors);
     }
 
+    // Reset form when Add Doctor is clicked.
     if (addBtn && form) {
       addBtn.addEventListener('click', function () {
+        form.reset();
+
         const fields = {
           dfId: '',
           dfName: '',
@@ -653,13 +626,28 @@
 
         setText('doctorFormModalLabel', 'Add New Doctor');
         setText('doctorFormSubmitBtn', 'Add Doctor');
+
+        const currentPhotoContainer = document.getElementById('currentDoctorPhotoContainer');
+        const currentPhoto = document.getElementById('currentDoctorPhoto');
+        const previewContainer = document.getElementById('doctorPhotoPreviewContainer');
+        const photoInput = document.getElementById('doctorPhoto');
+        const photoError = document.getElementById('doctorPhotoError');
+
+        if (photoInput) photoInput.value = '';
+        if (photoError) photoError.textContent = '';
+        if (previewContainer) previewContainer.style.display = 'none';
+
+        if (currentPhotoContainer) currentPhotoContainer.style.display = 'none';
+        if (currentPhoto) currentPhoto.removeAttribute('src');
       });
     }
 
+    // View and Edit Doctor.
     grid.addEventListener('click', function (event) {
       const viewBtn = event.target.closest('[data-action="view-doctor"]');
       const editBtn = event.target.closest('[data-action="edit-doctor"]');
 
+      // View Doctor details and photo.
       if (viewBtn) {
         const card = viewBtn.closest('[data-doctor-card]');
         if (!card) return;
@@ -670,8 +658,30 @@
         setText('viewDoctorEmail', card.dataset.email);
         setText('viewDoctorPhone', card.dataset.phone);
         setText('viewDoctorAvail', card.dataset.avail);
+
+        const photo = document.getElementById('viewDoctorPhoto');
+        const fallback = document.getElementById('viewDoctorPhotoFallback');
+        const avatar = card.dataset.avatar || '';
+
+        if (photo && fallback) {
+          if (avatar) {
+            photo.src = avatar;
+            photo.style.display = 'block';
+            fallback.style.display = 'none';
+
+            photo.onerror = function () {
+              photo.style.display = 'none';
+              fallback.style.display = 'flex';
+            };
+          } else {
+            photo.removeAttribute('src');
+            photo.style.display = 'none';
+            fallback.style.display = 'flex';
+          }
+        }
       }
 
+      // Edit Doctor details and existing photo.
       if (editBtn) {
         const card = editBtn.closest('[data-doctor-card]');
         if (!card) return;
@@ -692,8 +702,77 @@
 
         setText('doctorFormModalLabel', 'Edit Doctor (' + card.dataset.id + ')');
         setText('doctorFormSubmitBtn', 'Save Changes');
+
+        const currentPhotoContainer = document.getElementById('currentDoctorPhotoContainer');
+        const currentPhoto = document.getElementById('currentDoctorPhoto');
+        const previewContainer = document.getElementById('doctorPhotoPreviewContainer');
+        const photoInput = document.getElementById('doctorPhoto');
+        const photoError = document.getElementById('doctorPhotoError');
+
+        if (photoInput) photoInput.value = '';
+        if (photoError) photoError.textContent = '';
+        if (previewContainer) previewContainer.style.display = 'none';
+
+        const avatar = card.dataset.avatar || '';
+
+        if (currentPhotoContainer && currentPhoto) {
+          if (avatar) {
+            currentPhoto.src = avatar;
+            currentPhotoContainer.style.display = 'block';
+          } else {
+            currentPhoto.removeAttribute('src');
+            currentPhotoContainer.style.display = 'none';
+          }
+        }
       }
     });
+
+    // Preview selected doctor photo.
+    const photoInput = document.getElementById('doctorPhoto');
+    const previewContainer = document.getElementById('doctorPhotoPreviewContainer');
+    const previewImage = document.getElementById('doctorPhotoPreview');
+    const photoError = document.getElementById('doctorPhotoError');
+
+    if (photoInput) {
+      photoInput.addEventListener('change', function () {
+        if (photoError) photoError.textContent = '';
+
+        const file = photoInput.files && photoInput.files[0];
+
+        if (!file) {
+          if (previewContainer) previewContainer.style.display = 'none';
+          return;
+        }
+
+        const allowedTypes = ['image/jpeg', 'image/png'];
+        const maxSize = 2 * 1024 * 1024;
+
+        if (!allowedTypes.includes(file.type)) {
+          photoInput.value = '';
+          if (photoError) photoError.textContent = 'Only JPG and PNG images are allowed.';
+          if (previewContainer) previewContainer.style.display = 'none';
+          return;
+        }
+
+        if (file.size > maxSize) {
+          photoInput.value = '';
+          if (photoError) photoError.textContent = 'Photo size must be 2 MB or less.';
+          if (previewContainer) previewContainer.style.display = 'none';
+          return;
+        }
+
+        if (previewImage && previewContainer) {
+          const reader = new FileReader();
+
+          reader.onload = function (e) {
+            previewImage.src = e.target.result;
+            previewContainer.style.display = 'block';
+          };
+
+          reader.readAsDataURL(file);
+        }
+      });
+    }
 
     filterDoctors();
   }

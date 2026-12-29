@@ -81,17 +81,6 @@ $form = [
 
 /*
 |--------------------------------------------------------------------------
-| Patient Photo Upload Settings
-|--------------------------------------------------------------------------
-*/
-
-$uploadDirectory = __DIR__ . '/uploads/patients/';
-$uploadedPhotoPath = null;
-$newPhotoAbsolutePath = null;
-$maxPhotoSize = 2 * 1024 * 1024;
-
-/*
-|--------------------------------------------------------------------------
 | Handle Booking Form Submission
 |--------------------------------------------------------------------------
 */
@@ -253,50 +242,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /*
         |--------------------------------------------------------------------------
-        | Patient Photo Server-side Validation
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            isset($_FILES['patient_photo']) &&
-            $_FILES['patient_photo']['error'] !== UPLOAD_ERR_NO_FILE
-        ) {
-            $photo = $_FILES['patient_photo'];
-
-            if ($photo['error'] !== UPLOAD_ERR_OK) {
-
-                $fieldErrors['patient_photo'] = 'Unable to upload image. Please select it again.';
-                $errors[] = $fieldErrors['patient_photo'];
-
-            } elseif ($photo['size'] > $maxPhotoSize) {
-
-                $fieldErrors['patient_photo'] = 'Image size must not exceed 2 MB.';
-                $errors[] = $fieldErrors['patient_photo'];
-
-            } else {
-
-                $imageInfo = @getimagesize($photo['tmp_name']);
-                $fileInfo = new finfo(FILEINFO_MIME_TYPE);
-                $mimeType = $fileInfo->file($photo['tmp_name']);
-
-                $allowedMimeTypes = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                ];
-
-                if (
-                    !$imageInfo ||
-                    !isset($allowedMimeTypes[$mimeType]) ||
-                    $imageInfo['mime'] !== $mimeType
-                ) {
-                    $fieldErrors['patient_photo'] = 'Only valid JPG and PNG images are allowed.';
-                    $errors[] = $fieldErrors['patient_photo'];
-                }
-            }
-        }
-
-        /*
-        |--------------------------------------------------------------------------
         | Save Patient and Appointment
         |--------------------------------------------------------------------------
         */
@@ -318,31 +263,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             try {
 
-                /*
-                 * Move uploaded image to the server.
-                 */
-
-                if (
-                    isset($_FILES['patient_photo']) &&
-                    $_FILES['patient_photo']['error'] === UPLOAD_ERR_OK
-                ) {
-                    if (!is_dir($uploadDirectory)) {
-                        if (!mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-                            throw new Exception('Unable to create patient upload directory.');
-                        }
-                    }
-
-                    $extension = $allowedMimeTypes[$mimeType];
-                    $fileName = 'patient_' . bin2hex(random_bytes(16)) . '.' . $extension;
-
-                    $newPhotoAbsolutePath = $uploadDirectory . $fileName;
-                    $uploadedPhotoPath = 'uploads/patients/' . $fileName;
-
-                    if (!move_uploaded_file($photo['tmp_name'], $newPhotoAbsolutePath)) {
-                        throw new Exception('Unable to move uploaded patient image.');
-                    }
-                }
-
                 $conn->begin_transaction();
                 $transactionStarted = true;
 
@@ -351,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  */
 
                 $patientCheck = $conn->prepare(
-                    "SELECT id, photo FROM patients WHERE email = ? LIMIT 1"
+                    "SELECT id FROM patients WHERE email = ? LIMIT 1"
                 );
 
                 if (!$patientCheck) {
@@ -374,47 +294,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $existingPatientId = (int) $existingPatient['id'];
 
-                    if ($uploadedPhotoPath !== null) {
+                    $patientUpdate = $conn->prepare(
+                        "UPDATE patients
+                         SET name = ?, phone = ?, gender = ?
+                         WHERE id = ?"
+                    );
 
-                        $patientUpdate = $conn->prepare(
-                            "UPDATE patients
-                             SET name = ?, phone = ?, gender = ?, photo = ?
-                             WHERE id = ?"
-                        );
-
-                        if (!$patientUpdate) {
-                            throw new Exception('Unable to prepare patient update.');
-                        }
-
-                        $patientUpdate->bind_param(
-                            "ssssi",
-                            $patientName,
-                            $phone,
-                            $gender,
-                            $uploadedPhotoPath,
-                            $existingPatientId
-                        );
-
-                    } else {
-
-                        $patientUpdate = $conn->prepare(
-                            "UPDATE patients
-                             SET name = ?, phone = ?, gender = ?
-                             WHERE id = ?"
-                        );
-
-                        if (!$patientUpdate) {
-                            throw new Exception('Unable to prepare patient update.');
-                        }
-
-                        $patientUpdate->bind_param(
-                            "sssi",
-                            $patientName,
-                            $phone,
-                            $gender,
-                            $existingPatientId
-                        );
+                    if (!$patientUpdate) {
+                        throw new Exception('Unable to prepare patient update.');
                     }
+
+                    $patientUpdate->bind_param(
+                        "sssi",
+                        $patientName,
+                        $phone,
+                        $gender,
+                        $existingPatientId
+                    );
 
                     if (!$patientUpdate->execute()) {
                         throw new Exception('Unable to update patient details.');
@@ -438,11 +334,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             email,
                             phone,
                             gender,
-                            photo,
                             dob,
                             address
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)"
+                        VALUES (?, ?, ?, ?, ?, NULL, NULL)"
                     );
 
                     if (!$patientInsert) {
@@ -450,13 +345,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     $patientInsert->bind_param(
-                        "ssssss",
+                        "sssss",
                         $temporaryPatientId,
                         $patientName,
                         $email,
                         $phone,
-                        $gender,
-                        $uploadedPhotoPath
+                        $gender
                     );
 
                     if (!$patientInsert->execute()) {
@@ -579,14 +473,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $conn->rollback();
                 }
 
-                // Remove uploaded file if database saving failed.
-                if (
-                    $newPhotoAbsolutePath !== null &&
-                    file_exists($newPhotoAbsolutePath)
-                ) {
-                    unlink($newPhotoAbsolutePath);
-                }
-
                 error_log('Booking error: ' . $exception->getMessage());
 
                 $errors[] = 'Unable to save patient and appointment details. Please try again.';
@@ -661,7 +547,6 @@ include __DIR__ . '/navbar.php';
                     id="bookingForm"
                     method="POST"
                     action="booking.php"
-                    enctype="multipart/form-data"
                     novalidate
                 >
 
@@ -757,67 +642,6 @@ include __DIR__ . '/navbar.php';
                                     <?php echo e($fieldErrors['gender']); ?>
                                 </div>
                             <?php endif; ?>
-                        </div>
-
-                        <!-- Patient Photo Upload and Preview -->
-
-                        <div class="col-12">
-                            <hr class="my-2 opacity-25" />
-
-                            <label for="patientPhoto" class="form-label">
-                                Patient Photo
-                            </label>
-
-                            <input
-                                type="file"
-                                class="form-control<?php echo isset($fieldErrors['patient_photo']) ? ' is-invalid' : ''; ?>"
-                                id="patientPhoto"
-                                name="patient_photo"
-                                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                            />
-
-                            <small class="text-secondary d-block mt-2">
-                                <i class="bi bi-info-circle"></i>
-                                Allowed formats: JPG, JPEG and PNG. Maximum size: 2 MB.
-                            </small>
-
-                            <?php if (isset($fieldErrors['patient_photo'])): ?>
-                                <div class="text-danger small mt-2">
-                                    <?php echo e($fieldErrors['patient_photo']); ?>
-                                </div>
-                            <?php endif; ?>
-
-                            <div
-                                id="photoError"
-                                class="text-danger small mt-2"
-                                role="alert"
-                            ></div>
-
-                            <div
-                                id="photoPreviewContainer"
-                                class="mt-3"
-                                style="display:none;"
-                            >
-                                <p class="small fw-semibold mb-2">
-                                    <i class="bi bi-image"></i>
-                                    Image Preview
-                                </p>
-
-                                <img
-                                    id="photoPreview"
-                                    src=""
-                                    alt="Patient Photo Preview"
-                                    style="
-                                        width:150px;
-                                        height:150px;
-                                        object-fit:cover;
-                                        border-radius:12px;
-                                        border:1px solid #ddd;
-                                    "
-                                />
-
-                                <div class="small text-secondary mt-2" id="photoFileName"></div>
-                            </div>
                         </div>
 
                         <div class="col-12">
@@ -1004,8 +828,6 @@ include __DIR__ . '/navbar.php';
                         Form submissions are processed using PHP POST,
                         validated on the server, and saved in the MySQL
                         database using prepared statements.
-                        Patient images are validated and stored securely
-                        in the patient uploads folder.
                     </div>
                 </div>
 
@@ -1014,73 +836,5 @@ include __DIR__ . '/navbar.php';
     </div>
 
 </div>
-
-<!-- Patient Image Preview Script -->
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const input = document.getElementById('patientPhoto');
-    const preview = document.getElementById('photoPreview');
-    const container = document.getElementById('photoPreviewContainer');
-    const error = document.getElementById('photoError');
-    const fileName = document.getElementById('photoFileName');
-    const form = document.getElementById('bookingForm');
-
-    let previewUrl = null;
-
-    function clearPreview() {
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-            previewUrl = null;
-        }
-
-        preview.src = '';
-        container.style.display = 'none';
-        fileName.textContent = '';
-    }
-
-    input.addEventListener('change', function () {
-
-        error.textContent = '';
-        clearPreview();
-
-        const file = this.files[0];
-
-        if (!file) {
-            return;
-        }
-
-        const allowedTypes = ['image/jpeg', 'image/png'];
-        const maxSize = 2 * 1024 * 1024;
-
-        if (!allowedTypes.includes(file.type)) {
-            error.textContent = 'Only JPG, JPEG and PNG images are allowed.';
-            this.value = '';
-            return;
-        }
-
-        if (file.size > maxSize) {
-            error.textContent = 'Image size must not exceed 2 MB.';
-            this.value = '';
-            return;
-        }
-
-        previewUrl = URL.createObjectURL(file);
-        preview.src = previewUrl;
-
-        fileName.textContent =
-            file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
-
-        container.style.display = 'block';
-    });
-
-    form.addEventListener('reset', function () {
-        error.textContent = '';
-        clearPreview();
-    });
-
-});
-</script>
 
 <?php include __DIR__ . '/footer.php'; ?>
