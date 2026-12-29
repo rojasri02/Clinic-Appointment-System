@@ -13,3 +13,4 @@ config.php
 Thumbs.db
 db.php
 test_db.php
+/uploads/

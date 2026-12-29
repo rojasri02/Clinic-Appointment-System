@@ -1,4 +1,3 @@
-
 /**
  * ROJA – Clinic Appointment System
  * Frontend UI Enhancements
@@ -150,7 +149,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Appointments: Search, Filter, Sorting and Pagination
+     5. Appointments: AJAX Search, Filter, Sorting and Pagination
      ------------------------------------------------------------------------ */
   function initAppointmentsTable() {
     const tableBody = document.getElementById('appointmentsTableBody');
@@ -168,13 +167,22 @@
     const prevBtn = document.getElementById('appointmentPrevPage');
     const nextBtn = document.getElementById('appointmentNextPage');
 
-    // Keep the original appointment rows.
-    const originalRows = Array.from(tableBody.querySelectorAll('tr'))
+    // Appointment rows can be refreshed by AJAX.
+    let originalRows = Array.from(tableBody.querySelectorAll('tr'))
       .filter(row => row.dataset.id);
 
     let activeStatus = 'all';
     let currentPage = 1;
     let pageSize = pageSizeSelect ? Number(pageSizeSelect.value) : 10;
+
+    // AJAX search variables.
+    let searchTimer = null;
+    let searchRequestId = 0;
+    let searchController = null;
+
+    const searchUrl = searchInput
+      ? (searchInput.dataset.searchUrl || 'search_appointments.php')
+      : '';
 
     function getSortValue(row, key) {
       switch (key) {
@@ -259,18 +267,18 @@
       const startIndex = (currentPage - 1) * pageSize;
       const pageRows = filteredRows.slice(startIndex, startIndex + pageSize);
 
-      // Hide every original row.
+      // Hide all appointment rows.
       originalRows.forEach(function (row) {
         row.classList.add('d-none');
       });
 
-      // Show rows for the current page.
+      // Display only current page rows.
       pageRows.forEach(function (row) {
         tableBody.appendChild(row);
         row.classList.remove('d-none');
       });
 
-      // Keep the remaining rows hidden.
+      // Keep other filtered rows hidden.
       filteredRows.forEach(function (row) {
         if (!pageRows.includes(row)) {
           tableBody.appendChild(row);
@@ -309,9 +317,79 @@
       updateTable();
     }
 
-    // Live search.
+    // Fetch matching appointments from PHP without reloading the page.
+    async function fetchAppointments() {
+      if (!searchInput || !searchUrl) return;
+
+      const requestId = ++searchRequestId;
+
+      // Cancel the previous request if it is still running.
+      if (searchController) {
+        searchController.abort();
+      }
+
+      searchController = new AbortController();
+
+      const query = searchInput.value.trim();
+
+      if (countLabel) {
+        countLabel.textContent = 'Searching...';
+      }
+
+      try {
+        const response = await fetch(
+          searchUrl + '?q=' + encodeURIComponent(query),
+          {
+            method: 'GET',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/json'
+            },
+            signal: searchController.signal
+          }
+        );
+
+        const data = await response.json();
+
+        // Ignore outdated search responses.
+        if (requestId !== searchRequestId) return;
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || 'Unable to search appointments.');
+        }
+
+        // Replace table rows with the server search results.
+        tableBody.innerHTML = data.html || '';
+
+        // Refresh the row references after replacing the HTML.
+        originalRows = Array.from(tableBody.querySelectorAll('tr'))
+          .filter(row => row.dataset.id);
+
+        currentPage = 1;
+        updateTable();
+
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+
+        if (requestId !== searchRequestId) return;
+
+        console.error('Appointment search error:', error);
+
+        if (countLabel) {
+          countLabel.textContent = 'Search failed. Please try again.';
+        }
+      }
+    }
+
+    // AJAX live search with debounce.
     if (searchInput) {
-      searchInput.addEventListener('input', resetToFirstPage);
+      searchInput.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+
+        searchTimer = setTimeout(function () {
+          fetchAppointments();
+        }, 300);
+      });
     }
 
     // Status dropdown.
@@ -388,6 +466,7 @@
     }
 
     // View appointment details.
+    // Event delegation also works for rows inserted through AJAX.
     tableBody.addEventListener('click', function (event) {
       const viewBtn = event.target.closest('[data-action="view-appointment"]');
       if (!viewBtn) return;
