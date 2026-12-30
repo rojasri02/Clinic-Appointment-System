@@ -3,11 +3,6 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 
-if (!empty($_SESSION['admin_logged_in'])) {
-    header('Location: dashboard.php');
-    exit;
-}
-
 $errors = [];
 $username = '';
 
@@ -210,7 +205,7 @@ include __DIR__ . '/header.php';
                    id="rememberMe"
                    name="remember"
                    value="1"
-                   checked />
+                   />
 
             <label class="form-check-label small text-secondary"
                    for="rememberMe">

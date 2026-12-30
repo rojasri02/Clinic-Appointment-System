@@ -5,23 +5,29 @@ require_once __DIR__ . '/db.php';
 
 require_admin_login();
 
-// Handle Confirm, Complete and Delete actions
+// Handle appointment actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!verify_csrf()) {
         set_flash('danger', 'Your session expired. Please refresh the page and try again.');
     } else {
+
         $action = $_POST['action'] ?? '';
         $aptId = filter_input(INPUT_POST, 'appointment_id', FILTER_VALIDATE_INT);
 
         if (!$aptId || $aptId <= 0) {
             set_flash('danger', 'Invalid appointment ID.');
+
         } else {
+
             if ($action === 'confirm') {
+
                 $stmt = $conn->prepare(
-                    "UPDATE appointments SET status = 'Confirmed'
+                    "UPDATE appointments
+                     SET status = 'Confirmed'
                      WHERE id = ? AND status = 'Pending'"
                 );
+
                 $stmt->bind_param("i", $aptId);
                 $stmt->execute();
 
@@ -30,26 +36,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     set_flash('danger', 'Appointment not found or already updated.');
                 }
+
                 $stmt->close();
 
             } elseif ($action === 'complete') {
+
                 $stmt = $conn->prepare(
-                    "UPDATE appointments SET status = 'Completed' WHERE id = ?"
+                    "UPDATE appointments
+                     SET status = 'Completed'
+                     WHERE id = ? AND status IN ('Pending', 'Confirmed')"
                 );
+
                 $stmt->bind_param("i", $aptId);
                 $stmt->execute();
 
                 if ($stmt->affected_rows > 0) {
                     set_flash('success', "Appointment #$aptId marked as Completed.");
                 } else {
-                    set_flash('danger', 'Appointment not found or already completed.');
+                    set_flash('danger', 'Appointment not found or already updated.');
                 }
+
+                $stmt->close();
+
+            } elseif ($action === 'cancel') {
+
+                $stmt = $conn->prepare(
+                    "UPDATE appointments
+                     SET status = 'Cancelled'
+                     WHERE id = ? AND status IN ('Pending', 'Confirmed')"
+                );
+
+                $stmt->bind_param("i", $aptId);
+                $stmt->execute();
+
+                if ($stmt->affected_rows > 0) {
+                    set_flash('success', "Appointment #$aptId marked as Cancelled.");
+                } else {
+                    set_flash('danger', 'Appointment not found or already updated.');
+                }
+
                 $stmt->close();
 
             } elseif ($action === 'delete') {
+
                 $stmt = $conn->prepare(
                     "DELETE FROM appointments WHERE id = ?"
                 );
+
                 $stmt->bind_param("i", $aptId);
                 $stmt->execute();
 
@@ -58,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     set_flash('danger', 'Appointment record could not be found.');
                 }
+
                 $stmt->close();
 
             } else {
@@ -70,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-// Fetch appointments
+// Fetch appointments from database
 $appointments = [];
 
 $result = $conn->query(
@@ -107,46 +141,16 @@ $pageModals = '
             </div>
 
             <div class="modal-body">
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Appointment ID</span>
-                    <span class="detail-kv-value" id="modalAptId">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Patient</span>
-                    <span class="detail-kv-value" id="modalAptPatient">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Email</span>
-                    <span class="detail-kv-value" id="modalAptEmail">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Phone</span>
-                    <span class="detail-kv-value" id="modalAptPhone">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Gender</span>
-                    <span class="detail-kv-value" id="modalAptGender">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Doctor</span>
-                    <span class="detail-kv-value" id="modalAptDoctor">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Date</span>
-                    <span class="detail-kv-value" id="modalAptDate">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Time</span>
-                    <span class="detail-kv-value" id="modalAptTime">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Status</span>
-                    <span class="detail-kv-value" id="modalAptStatus">—</span>
-                </div>
-                <div class="detail-kv-row">
-                    <span class="detail-kv-label">Reason</span>
-                    <span class="detail-kv-value" id="modalAptReason">—</span>
-                </div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Appointment ID</span><span class="detail-kv-value" id="modalAptId">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Patient</span><span class="detail-kv-value" id="modalAptPatient">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Email</span><span class="detail-kv-value" id="modalAptEmail">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Phone</span><span class="detail-kv-value" id="modalAptPhone">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Gender</span><span class="detail-kv-value" id="modalAptGender">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Doctor</span><span class="detail-kv-value" id="modalAptDoctor">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Date</span><span class="detail-kv-value" id="modalAptDate">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Time</span><span class="detail-kv-value" id="modalAptTime">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Status</span><span class="detail-kv-value" id="modalAptStatus">—</span></div>
+                <div class="detail-kv-row"><span class="detail-kv-label">Reason</span><span class="detail-kv-value" id="modalAptReason">—</span></div>
             </div>
 
             <div class="modal-footer">
@@ -207,10 +211,9 @@ include __DIR__ . '/navbar.php';
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <select id="appointmentSort"
-                            class="form-select"
-                            aria-label="Sort appointments"
-                            style="min-width: 180px;">
+
+                    <select id="appointmentSort" class="form-select"
+                            aria-label="Sort appointments" style="min-width: 180px;">
                         <option value="id-desc">Newest First</option>
                         <option value="id-asc">Oldest First</option>
                         <option value="patient-asc">Patient: A to Z</option>
@@ -219,15 +222,15 @@ include __DIR__ . '/navbar.php';
                         <option value="date-desc">Date: Newest</option>
                     </select>
 
-                    <select id="appointmentStatusSelect"
-                            class="form-select"
-                            aria-label="Filter by status"
-                            style="min-width: 150px;">
+                    <select id="appointmentStatusSelect" class="form-select"
+                            aria-label="Filter by status" style="min-width: 150px;">
                         <option value="all">All Status</option>
                         <option value="pending">Pending</option>
                         <option value="confirmed">Confirmed</option>
                         <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
                     </select>
+
                 </div>
             </div>
 
@@ -240,6 +243,8 @@ include __DIR__ . '/navbar.php';
                         data-status-filter="confirmed">Confirmed</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary"
                         data-status-filter="completed">Completed</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        data-status-filter="cancelled">Cancelled</button>
             </div>
 
         </div>
@@ -253,12 +258,10 @@ include __DIR__ . '/navbar.php';
             </span>
 
             <div class="d-flex align-items-center gap-2">
-                <label for="appointmentPageSize" class="small text-secondary">
-                    Show
-                </label>
+                <label for="appointmentPageSize" class="small text-secondary">Show</label>
+
                 <select id="appointmentPageSize"
-                        class="form-select form-select-sm"
-                        style="width: 75px;">
+                        class="form-select form-select-sm" style="width: 75px;">
                     <option value="5">5</option>
                     <option value="10" selected>10</option>
                     <option value="25">25</option>
@@ -268,6 +271,7 @@ include __DIR__ . '/navbar.php';
 
         <div class="table-responsive">
             <table class="table align-middle">
+
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -284,10 +288,11 @@ include __DIR__ . '/navbar.php';
                 <tbody id="appointmentsTableBody">
 
                 <?php foreach ($appointments as $row): ?>
+
                     <?php
                     $aptId = $row['id'];
                     $patient = $row['patient_name'];
-                    $statusKey = strtolower($row['status'] ?: 'pending');
+                    $statusKey = strtolower(trim($row['status'] ?: 'pending'));
                     $badge = status_badge_meta($statusKey);
                     ?>
 
@@ -304,6 +309,7 @@ include __DIR__ . '/navbar.php';
                         data-status="<?php echo e($statusKey); ?>"
                         data-status-label="<?php echo e($badge['label']); ?>"
                     >
+
                         <td class="font-mono-num text-secondary text-nowrap">
                             <?php echo e($aptId); ?>
                         </td>
@@ -347,12 +353,12 @@ include __DIR__ . '/navbar.php';
                                 </button>
 
                                 <a href="edit_appointment.php?id=<?php echo e($aptId); ?>"
-                                   class="btn-icon-action"
-                                   title="Edit Appointment">
+                                   class="btn-icon-action" title="Edit Appointment">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
 
                                 <?php if ($statusKey === 'pending'): ?>
+
                                     <form method="POST" action="appointments.php" class="d-inline">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="action" value="confirm">
@@ -364,9 +370,11 @@ include __DIR__ . '/navbar.php';
                                             <i class="bi bi-check-circle"></i>
                                         </button>
                                     </form>
+
                                 <?php endif; ?>
 
-                                <?php if ($statusKey !== 'completed'): ?>
+                                <?php if (in_array($statusKey, ['pending', 'confirmed'], true)): ?>
+
                                     <form method="POST" action="appointments.php" class="d-inline">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="action" value="complete">
@@ -378,12 +386,29 @@ include __DIR__ . '/navbar.php';
                                             <i class="bi bi-check2"></i>
                                         </button>
                                     </form>
+
+                                    <form method="POST" action="appointments.php"
+                                          class="d-inline"
+                                          data-confirm="Cancel appointment #<?php echo e($aptId); ?>?">
+
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="action" value="cancel">
+                                        <input type="hidden" name="appointment_id"
+                                               value="<?php echo e($aptId); ?>">
+
+                                        <button type="submit"
+                                                class="btn-icon-action btn-delete"
+                                                title="Cancel Appointment">
+                                            <i class="bi bi-x-circle"></i>
+                                        </button>
+                                    </form>
+
                                 <?php endif; ?>
 
-                                <form method="POST"
-                                      action="appointments.php"
+                                <form method="POST" action="appointments.php"
                                       class="d-inline"
-                                      data-confirm="Remove appointment <?php echo e($aptId); ?>?">
+                                      data-confirm="Permanently delete appointment #<?php echo e($aptId); ?>?">
+
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="appointment_id"
@@ -406,32 +431,29 @@ include __DIR__ . '/navbar.php';
             </table>
         </div>
 
-        <div id="appointmentsEmptyState"
-             class="text-center py-4 d-none">
+        <div id="appointmentsEmptyState" class="text-center py-4 d-none">
             <i class="bi bi-calendar-x fs-2 text-secondary"></i>
-            <p class="mt-2 mb-0 text-secondary">
-                No appointments found.
-            </p>
+            <p class="mt-2 mb-0 text-secondary">No appointments found.</p>
         </div>
 
         <div class="d-flex justify-content-between align-items-center mt-3">
+
             <span id="appointmentPageInfo" class="small text-secondary">
                 Page 1 of 1
             </span>
 
             <div class="d-flex gap-2">
-                <button type="button"
-                        id="appointmentPrevPage"
+                <button type="button" id="appointmentPrevPage"
                         class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-chevron-left"></i> Previous
                 </button>
 
-                <button type="button"
-                        id="appointmentNextPage"
+                <button type="button" id="appointmentNextPage"
                         class="btn btn-sm btn-outline-secondary">
                     Next <i class="bi bi-chevron-right"></i>
                 </button>
             </div>
+
         </div>
 
     </div>
