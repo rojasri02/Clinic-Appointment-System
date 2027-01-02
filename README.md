@@ -1,73 +1,102 @@
-![ROJA Clinic Banner](assets/roja-clinic-banner.png)
-
-<div align="center">
-
 # 🏥 ROJA Clinic Appointment System
 
 ### Smart • Simple • Efficient Clinic Management
 
-A PHP-powered web application for managing clinic appointments, doctors, patients, and administrative activities through a clean and user-friendly interface.
+A PHP and MySQL-powered web application designed to simplify clinic operations through appointment booking, patient management, doctor management, and administrative tools.
 
 [![PHP](https://img.shields.io/badge/PHP-8%2B-777BB4?style=for-the-badge&logo=php)](https://www.php.net/)
+[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql)](https://www.mysql.com/)
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5)](https://developer.mozilla.org/en-US/docs/Web/HTML)
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3)](https://developer.mozilla.org/en-US/docs/Web/CSS)
 [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 
 [View Repository](https://github.com/rojasri02/Clinic-Appointment-System)
 
-</div>
-
 ---
 
 ## 📌 About The Project
 
-ROJA Clinic Appointment System is a web-based clinic management application developed using PHP, HTML, CSS, and JavaScript.
+ROJA Clinic Appointment System is a web-based clinic management application developed using PHP, MySQL, HTML, CSS, JavaScript, and Bootstrap.
 
-It provides a centralized platform for clinic administrators to manage appointments, patient information, doctor details, and clinic activities.
+It provides a centralized platform for clinic administrators to manage appointments, patient records, doctor information, and administrative activities.
 
-The project demonstrates PHP session handling, server-side validation, reusable components, and basic web application security.
+The application uses MySQL for persistent data storage and includes server-side validation, secure database queries, session-based authentication, and interactive appointment management.
 
 ## ✨ Key Features
 
-| Feature | Description |
-|---|---|
-| Admin Authentication | Session-based administrator access |
-| Dashboard | Centralized clinic activity overview |
-| Appointment Booking | Book appointments with doctor selection |
-| Appointment Management | View and manage appointment records |
-| Patient Management | Display patient information |
-| Doctor Management | View doctors and specializations |
-| Profile Management | Administrator profile details |
-| Form Validation | Server-side input validation |
-| Duplicate Prevention | Prevent duplicate appointment emails |
-| CSRF Protection | Token-based form verification |
-| XSS Prevention | Safe output using `htmlspecialchars()` |
-| Responsive UI | User-friendly interface |
+### 🔐 Authentication & Security
+- Admin authentication using PHP sessions.
+- Session-based access control.
+- CSRF token generation and verification.
+- Prepared statements for database queries.
+- Server-side form validation.
+- XSS prevention using safe HTML output encoding.
+
+### 📊 Dashboard
+- Centralized clinic administration dashboard.
+- Overview of clinic activities.
+- Database connection status indicator.
+
+### 📅 Appointment Management
+- Book new appointments.
+- View appointment records.
+- Edit appointment details.
+- Confirm appointments.
+- Mark appointments as completed.
+- Cancel appointments.
+- Delete appointment records.
+- Manage appointment statuses.
+- Duplicate active appointment slot checking.
+- Cancelled appointments do not block the same slot.
+- Search and filter appointment records.
+- Sort appointment records.
+- Pagination with configurable page sizes.
+- Previous and Next page navigation.
+- Empty-state handling.
+
+### 👥 Patient Management
+- Store patient information in MySQL.
+- Retrieve patient records from the database.
+- View and manage patient information.
+- Search and access patient details.
+
+### 👨‍⚕️ Doctor Management
+- Display doctor information.
+- View doctor specializations.
+- Manage doctor records.
+- Display doctor images.
+
+### 👤 Profile Management
+- Administrator profile information.
+- Dedicated profile page.
+
+### 🎨 User Interface
+- Lavender, Soft Pink, and Ivory visual theme.
+- Interactive navigation.
+- Form validation and user feedback.
 
 ## 🛠️ Technology Stack
 
-**Frontend**
-- HTML5
-- CSS3
-- JavaScript
-- Bootstrap Icons
-
-**Backend**
-- PHP
-- PHP Sessions
-
-**Development Tools**
-- XAMPP
-- Apache Server
-- Visual Studio Code
-- Git and GitHub
+| Category | Technologies |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript |
+| UI Framework | Bootstrap |
+| Backend | PHP |
+| Database | MySQL |
+| Database Access | MySQLi |
+| Server | Apache |
+| Development Environment | XAMPP |
+| Code Editor | Visual Studio Code |
+| Version Control | Git & GitHub |
 
 ## 🏗️ Application Architecture
 
-- **Presentation Layer:** HTML, CSS, and JavaScript.
-- **Application Layer:** PHP handles form submissions, validation, and application logic.
-- **Session Layer:** PHP sessions manage authentication and temporary records.
-- **Shared Components:** Reusable header, navbar, footer, and configuration helpers.
+- **Presentation Layer:** HTML, CSS, JavaScript, and Bootstrap.
+- **Application Layer:** PHP handles business logic, form submissions, and validation.
+- **Database Layer:** MySQL stores appointment and patient information.
+- **Authentication Layer:** PHP sessions manage administrator access.
+- **Security Layer:** CSRF protection, prepared statements, and output escaping.
+- **Shared Components:** Reusable header, navigation, footer, and configuration files.
 
 ## 📂 Project Structure
 
@@ -75,15 +104,20 @@ The project demonstrates PHP session handling, server-side validation, reusable 
 roja-clinic/
 │
 ├── index.php
+├── login.php
+├── logout.php
 ├── dashboard.php
 ├── booking.php
 ├── appointments.php
+├── search_appointments.php
+├── edit_appointment.php
 ├── patients.php
 ├── doctors.php
 ├── profile.php
-├── logout.php
 │
+├── auth.php
 ├── config.php
+├── db.php
 ├── header.php
 ├── navbar.php
 ├── footer.php
@@ -94,6 +128,9 @@ roja-clinic/
 ├── js/
 │   └── script.js
 │
+├── database/
+│   └── roja_clinic.sql
+│
 ├── images/
 │   ├── admin-avatar.jpg
 │   ├── clinic-login.jpg
@@ -101,50 +138,86 @@ roja-clinic/
 │   ├── doctor-dermatology.jpg
 │   └── doctor-pediatrics.jpg
 │
-├── assets/
-│   └── roja-clinic-banner.png
+├── uploads/
+│   └── doctors/
 │
-└── screenshots/
-    ├── login.png
-    ├── dashboard.png
-    ├── booking.png
-    ├── appointments.png
-    ├── patients.png
-    ├── doctors.png
-    └── profile.png
+├── screenshots/
+│   ├── login.png
+│   ├── dashboard.png
+│   ├── booking.png
+│   ├── appointments.png
+│   ├── patients.png
+│   ├── doctors.png
+│   └── admin.png
+│
+├── Appointment.jpeg
+├── Database.jpeg
+├── book appointment.jpeg
+├── README.md
+└── .gitignore
 ```
 
 ## 🚀 Installation & Setup
 
 ### Prerequisites
 
-- XAMPP with Apache and PHP
-- Visual Studio Code (recommended)
-- Modern web browser
+- XAMPP with Apache, PHP, and MySQL.
+- Visual Studio Code (recommended).
+- Git.
+- A modern web browser.
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/rojasri02/Clinic-Appointment-System.git
+git clone https://github.com/rojasri02/Clinic-Appointment-System.git roja-clinic
 ```
 
-### 2. Move the Project
+### 2. Project Location
 
 Place the project inside:
 
 ```text
-C:\xampp\htdocs\
+C:\xampp\htdocs\roja-clinic
 ```
 
-Rename the folder to `roja-clinic` if necessary.
-
-### 3. Start Apache
+### 3. Start XAMPP
 
 1. Open XAMPP Control Panel.
 2. Start Apache.
-3. Confirm Apache is running.
+3. Start MySQL.
+4. Confirm both services are running.
 
-### 4. Launch the Application
+### 4. Create the MySQL Database
+
+1. Open phpMyAdmin:
+
+   `http://localhost/phpmyadmin`
+
+2. Create a database named:
+
+   `roja_clinic`
+
+3. Select the newly created database.
+4. Open the Import tab.
+5. Choose `database/roja_clinic.sql`.
+6. Click Import.
+
+### 5. Configure Project Files
+
+First, create the required configuration files.
+
+Open PowerShell in the project folder and run:
+
+```powershell
+Copy-Item config.example.php config.php
+Copy-Item db.example.php db.php
+```
+
+Open `db.php` and check your MySQL database settings.
+
+Do not upload `config.php` or `db.php` to GitHub.
+
+### 6. Launch the Application
 
 Open your browser:
 
@@ -152,78 +225,106 @@ Open your browser:
 http://localhost/roja-clinic/index.php
 ```
 
-### 5. Login
+### 7. Login
 
-Use the administrator credentials configured for your local application.
+Use the administrator credentials configured for your application..
 
 ## 🔒 Security & Validation
 
+- Session-based administrator authentication.
+- CSRF token generation and verification.
+- MySQL prepared statements.
 - Server-side input validation.
 - Email format validation.
 - Indian mobile number validation.
-- Duplicate appointment email checking.
-- CSRF token generation and verification.
-- XSS prevention using `htmlspecialchars()`.
-- Session-based administrator authentication.
+- XSS prevention through output escaping.
+- Duplicate appointment slot checking.
+- Database transaction handling during appointment booking.
 
-## 💾 Data Management
+## 💾 Database Management
 
-This version uses PHP sessions instead of a database.
+The application uses MySQL for persistent data storage.
 
-- Sample clinic records are initialized through `config.php`.
-- Appointment and other records are stored temporarily in sessions.
-- Records are not permanently stored.
-- Data may disappear when the session expires or is cleared.
+**Database Name:** `roja_clinic`
 
-**Note:** MySQL or other database integration is not included in the current version.
+**SQL File:** `database/roja_clinic.sql`
 
-## 📸 Application Screenshots
+Database integration supports:
 
-### 01. Login Page
+- Appointment records.
+- Patient information.
+- Doctor-related information.
+- Appointment status updates.
+- Database-backed appointment management.
+- Database-backed patient management.
 
-![ROJA Clinic Login Page](screenshots/login.png)
+The reusable database connection is handled through `db.php`.
 
-### 02. Admin Dashboard
+## 🧪 Testing & Validation
 
-![ROJA Clinic Dashboard](screenshots/dashboard.png)
+The application includes testing of the following functionalities:
 
-### 03. Appointment Booking
+- Admin login and session handling.
+- Appointment booking and management.
+- Appointment editing and status updates.
+- Appointment search and status filtering.
+- Sorting by appointment details.
+- Pagination and page navigation.
+- Patient record management.
+- Database connectivity.
+- Form validation and CSRF protection.
 
-![ROJA Clinic Appointment Booking](screenshots/booking.png)
+## 📸 Project Screenshots
 
-### 04. Appointment Management
+### Login Page
 
-![ROJA Clinic Appointments](screenshots/appointments.png)
+![Login Page](screenshots/login.png)
 
-### 05. Patient Management
+### Admin Dashboard
 
-![ROJA Clinic Patients](screenshots/patients.png)
+![Admin Dashboard](screenshots/dashboard.png)
 
-### 06. Doctor Management
+### Appointment Booking
 
-![ROJA Clinic Doctors](screenshots/doctors.png)
+![Appointment Booking](screenshots/booking.png)
 
-### 07. Admin Profile
+### Appointment Management
 
-![ROJA Clinic Admin Profile](screenshots/profile.png)
+![Appointment Management](screenshots/appointments.png)
+
+### Patient Management
+
+![Patient Management](screenshots/patients.png)
+
+### Doctor Management
+
+![Doctor Management](screenshots/doctors.png)
+
+### Admin Profile
+
+![Admin Profile](screenshots/admin.png)
 
 ## 🎯 Project Objectives
 
-- Develop a practical PHP-based web application.
-- Understand server-side form processing.
-- Implement session-based authentication.
-- Apply validation and security practices.
-- Build reusable components.
-- Gain hands-on experience with local web server deployment.
+- Develop a practical PHP and MySQL web application.
+- Implement database-driven clinic management.
+- Understand server-side programming.
+- Apply authentication and security practices.
+- Implement CRUD operations.
+- Build interactive appointment management features.
+- Gain hands-on experience with database integration and web development.
 
 ## 🔮 Future Enhancements
 
-- MySQL database integration.
-- Permanent patient and appointment storage.
-- Appointment search and filtering.
+- Doctor availability and working-hour management.
+- Doctor leave and holiday management.
+- Advanced appointment rescheduling.
+- Patient medical history.
+- Dashboard analytics and charts.
+- PDF and Excel report generation.
+- Role-based access for administrators, receptionists, and doctors.
 - Email appointment notifications.
-- Doctor availability management.
-- Role-based access control.
+- QR code appointment check-in.
 
 ## 👩‍💻 Developer
 
@@ -233,16 +334,14 @@ B.Tech – Information Technology
 
 GitHub: [@rojasri02](https://github.com/rojasri02)
 
+Project Repository: [Clinic Appointment System](https://github.com/rojasri02/Clinic-Appointment-System)
+
 ## 📄 License
 
 This project is developed for educational and portfolio purposes.
 
 ---
 
-<div align="center">
-
 **ROJA Clinic Appointment System**
 
 *Making Clinic Management Simpler.*
-
-</div>

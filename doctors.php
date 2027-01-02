@@ -921,7 +921,7 @@ include __DIR__ . '/navbar.php';
                     <?php if (!empty($doc['avatar'])): ?>
 
                         <img
-                            src="<?php echo e($doc['avatar']); ?>"
+                            src="<?php echo e('http://localhost/roja-clinic/' . ltrim($doc['avatar'], '/')); ?>"
                             alt="<?php echo e($doc['name']); ?>"
                             class="avatar-md"
                             style="object-fit:cover;"

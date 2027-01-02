@@ -220,6 +220,7 @@
 
         const matchesSearch = !query || searchText.includes(query);
         const rowStatus = (row.dataset.status || '').toLowerCase();
+
         const matchesStatus =
           activeStatus === 'all' || rowStatus === activeStatus;
 
@@ -245,6 +246,50 @@
       return rows;
     }
 
+    /* ----------------------------------------------------------------------
+       Reverse Serial Numbering
+
+       Latest appointment = Highest number
+       Oldest appointment = 1
+       Cancelled appointment = —
+
+       Numbering is calculated across ALL filtered rows,
+       before pagination is applied.
+       ---------------------------------------------------------------------- */
+    function updateSerialNumbers(rows) {
+
+      // First count all non-cancelled appointments.
+      let activeAppointmentCount = 0;
+
+      rows.forEach(function (row) {
+        const rowStatus = (row.dataset.status || '').toLowerCase();
+
+        if (rowStatus !== 'cancelled') {
+          activeAppointmentCount++;
+        }
+      });
+
+      // Start from the highest number and move downwards.
+      let serialNumber = activeAppointmentCount;
+
+      rows.forEach(function (row) {
+        const serialCell = row.querySelector('.appointment-serial');
+        const rowStatus = (row.dataset.status || '').toLowerCase();
+
+        if (!serialCell) return;
+
+        if (rowStatus === 'cancelled') {
+          row.dataset.serial = '';
+          serialCell.textContent = '—';
+        } else {
+          row.dataset.serial = String(serialNumber);
+          serialCell.textContent = String(serialNumber);
+
+          serialNumber--;
+        }
+      });
+    }
+
     function updateTable() {
       const filteredRows = getFilteredRows();
       const totalRows = filteredRows.length;
@@ -255,6 +300,10 @@
       } else {
         currentPage = Math.max(1, Math.min(currentPage, totalPages));
       }
+
+      // Number all filtered rows before pagination.
+      // This keeps numbering continuous across pages.
+      updateSerialNumbers(filteredRows);
 
       const startIndex = (currentPage - 1) * pageSize;
       const pageRows = filteredRows.slice(startIndex, startIndex + pageSize);

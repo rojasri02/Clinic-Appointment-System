@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
@@ -134,26 +133,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
             $fieldErrors['email'] = 'Please enter a valid email address.';
             $errors[] = $fieldErrors['email'];
-        } else {
-            $checkEmail = $conn->prepare(
-                "SELECT id FROM appointments WHERE email = ? LIMIT 1"
-            );
-
-            if (!$checkEmail) {
-                $errors[] = 'Unable to validate email address. Please try again.';
-            } else {
-                $checkEmail->bind_param("s", $form['email']);
-                $checkEmail->execute();
-
-                $emailResult = $checkEmail->get_result();
-
-                if ($emailResult->num_rows > 0) {
-                    $fieldErrors['email'] = 'This email address already has an appointment.';
-                    $errors[] = $fieldErrors['email'];
-                }
-
-                $checkEmail->close();
-            }
         }
 
         /*
@@ -265,6 +244,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $conn->begin_transaction();
                 $transactionStarted = true;
+
+                /*
+                 * Prevent duplicate active appointment slots.
+                 * The same doctor cannot be booked for the same date and time
+                 * more than once. Cancelled appointments do not block the slot.
+                 */
+                $duplicateCheck = $conn->prepare(
+                    "SELECT id
+                     FROM appointments
+                     WHERE doctor = ?
+                       AND appointment_date = ?
+                       AND appointment_time = ?
+                       AND LOWER(COALESCE(status, 'Pending')) <> 'cancelled'
+                     LIMIT 1
+                     FOR UPDATE"
+                );
+
+                if (!$duplicateCheck) {
+                    throw new Exception('Unable to check appointment availability.');
+                }
+
+                $duplicateCheck->bind_param(
+                    "sss",
+                    $doctorName,
+                    $appointmentDate,
+                    $appointmentTime
+                );
+
+                if (!$duplicateCheck->execute()) {
+                    $duplicateCheck->close();
+                    throw new Exception('Unable to check appointment availability.');
+                }
+
+                $duplicateResult = $duplicateCheck->get_result();
+                $duplicateAppointment = $duplicateResult->fetch_assoc();
+                $duplicateCheck->close();
+
+                if ($duplicateAppointment) {
+                    throw new Exception('DUPLICATE_APPOINTMENT_SLOT');
+                }
 
                 /*
                  * Check existing patient using email.
@@ -473,9 +492,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $conn->rollback();
                 }
 
-                error_log('Booking error: ' . $exception->getMessage());
-
-                $errors[] = 'Unable to save patient and appointment details. Please try again.';
+                if ($exception->getMessage() === 'DUPLICATE_APPOINTMENT_SLOT') {
+                    $fieldErrors['appointment_time'] = 'This doctor already has an appointment on the selected date and time. Please choose another time or doctor.';
+                    $errors[] = $fieldErrors['appointment_time'];
+                } else {
+                    error_log('Booking error: ' . $exception->getMessage());
+                    $errors[] = 'Unable to save patient and appointment details. Please try again.';
+                }
             }
         }
     }

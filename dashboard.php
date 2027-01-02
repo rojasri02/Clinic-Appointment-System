@@ -53,8 +53,32 @@ $confirmedAppointments = getDashboardCount(
 );
 
 // Existing session-based lists
-$recentAppointments = array_slice($appointments, 0, 5);
-$dutyDoctors = array_slice($doctors, 0, 4);
+// Fetch latest appointments directly from MySQL
+$recentAppointments = [];
+
+$recentResult = $conn->query(
+    "SELECT
+        id,
+        patient_name AS patient,
+        doctor AS doctor_name,
+        appointment_date AS date,
+        appointment_time AS time,
+        reason,
+        status,
+        '' AS specialization
+     FROM appointments
+     ORDER BY id DESC
+     LIMIT 5"
+);
+
+if ($recentResult) {
+    while ($row = $recentResult->fetch_assoc()) {
+        $recentAppointments[] = $row;
+    }
+}
+
+// Doctors On Duty
+$dutyDoctors = array_slice($doctors, 0, 5);
 
 $flash = get_flash();
 
